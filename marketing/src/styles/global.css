@@ -104,8 +104,8 @@ body {
 
 /*
  * The hero and the app inside it are always dark, in both site themes: the
- * section carries the app's dark theme, and the dark block runs down to the
- * middle of the product window, where the page's own colour takes over.
+ * section carries the app's dark theme, and the dark block fills one screen
+ * height, where the page's own colour takes over.
  */
 .hero {
   color: var(--fg);
@@ -125,9 +125,23 @@ body {
   --color-blue-600: var(--accent-hover);
   --color-channel-organic: var(--accent);
 }
-.hero-photo { bottom: 300px; background: #0e0e0e; }
-@media (min-width: 640px) { .hero-photo { bottom: 370px; } }
-@media (min-width: 1024px) { .hero-photo { bottom: 410px; } }
+/*
+ * The blue glow from the share image (og-open-source.png), measured from it:
+ * the app's dark accent at the top centre, fading through deep blue to the
+ * dark band colour just above the product window. It is about 0.83 of the
+ * width across and, like the picture, fades out where the product starts.
+ */
+.hero-photo {
+  height: 100vh;
+  height: 100svh;
+  background:
+    radial-gradient(var(--glow-width, 82.5%) 70% at 50% 0,
+      #4d7cff 0%, #3364ef 30%, #2959e9 42%, #1f49c1 55%, #1b40aa 61%, #163892 67%,
+      #142e7b 73%, #112562 79%, #0c1d4b 85%, #081331 91%, #0e0e0e 100%)
+    #0e0e0e;
+}
+/* A phone is narrow and tall, so the glow is widened to stay a broad wash. */
+@media (max-width: 639px) { .hero-photo { --glow-width: 170%; } }
 .hero .hero-title { color: var(--fg); }
 .hero .hero-text { color: var(--fg-3); }
 /* The announcement above the headline: a small "New" badge and a line of
