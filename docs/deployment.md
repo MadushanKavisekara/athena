@@ -2,9 +2,9 @@
 
 [Back to the README](../README.md)
 
-Athena runs on Cloudflare Workers and keeps its data in Cloudflare D1. The
-free Workers plan is enough. The free plan cuts long work short, so the
-morning jobs run from GitHub Actions instead of on Cloudflare. Each
+Athena runs on Cloudflare Workers and keeps its data in Cloudflare D1. It
+needs Workers Paid ($5 a month): the morning jobs and audits need more
+computing time than the free plan allows. Each
 installation gets its own Worker, database, Google OAuth project and unique
 secrets. Follow the
 [self-hosting guide](self-hosting.md) for first-owner setup and callback paths.
@@ -13,15 +13,16 @@ secrets. Follow the
 2. Create the database, with its primary copy in eastern North America:
    `pnpm exec wrangler d1 create athena --location enam`. Put its id in
    `wrangler.jsonc` (`d1_databases`, `database_id`).
-3. Create the tables with `pnpm db:migrate`, then the first owner with
+3. Create the jobs queue: `pnpm exec wrangler queues create athena-jobs`.
+4. Create the tables with `pnpm db:migrate`, then the first owner with
    `DATABASE=remote pnpm db:bootstrap you@example.com`.
-4. Set the private settings as Worker secrets (`pnpm exec wrangler secret put NAME`):
+5. Set the private settings as Worker secrets (`pnpm exec wrangler secret put NAME`):
    `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
    `OAUTH_TOKEN_ENCRYPTION_KEY`, `SESSION_SECRET` and `CRON_SECRET`, plus the
    optional `PRIVACY_URL`, `TERMS_URL` and `PAGESPEED_API_KEY`. Never reuse
    credentials from another installation.
-5. `pnpm run deploy` builds and uploads the Worker.
-6. Set up the morning jobs in your GitHub repository, as described below.
+6. `pnpm run deploy` builds and uploads the Worker, with its cron triggers
+   and queue consumer.
 
 - `APP_URL` is the exact HTTPS origin of the installation (the `workers.dev`
   address or a custom domain). Configure both Google callback paths on that
@@ -44,30 +45,23 @@ See [SECURITY.md](../SECURITY.md) for the access model and checks.
 
 ## The morning jobs
 
-The daily sync, weekly audit and index check run from GitHub Actions, using
-`scripts/run-jobs.ts` (`pnpm jobs:run`) with `DATABASE=remote`. That reaches
-the live D1 database through Wrangler.
+The morning jobs run on Cloudflare, in the same Worker as the app. Nothing
+needs setting up in GitHub.
 
-- `.github/workflows/morning-jobs.yml` runs everything due, daily at 00:45 UTC.
-- `.github/workflows/first-updates.yml` runs every hour. It first asks D1,
-  through Cloudflare's API, whether a newly connected website is waiting for
-  its first update, and stops in seconds when none is.
+- Two cron triggers in `wrangler.jsonc` start them. `45 0 * * *` (00:45 UTC)
+  queues everything due: daily updates, weekly audits, index checks and AI
+  checks. `15 * * * *` (every hour) queues only the first update of websites
+  that never had a successful one.
+- Each job goes on the `athena-jobs` queue (binding `JOBS`). The queue runs
+  one job per message, up to five at once, and tries a failed job twice more.
+- Audits and index checks started by hand (Run audit, Check pages) go through
+  the same queue, because work after a response only gets about 30 seconds.
+- `limits.cpu_ms` in `wrangler.jsonc` is 300000 (five minutes), which needs
+  Workers Paid.
 
-Add these repository secrets in GitHub (Settings, Secrets and variables,
-Actions):
-
-- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with **Account: D1 Edit** and
-  **Workers Scripts Edit**. Wrangler's remote access runs a temporary Worker,
-  so it needs both.
-- `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account id.
-- `OAUTH_TOKEN_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-  `SESSION_SECRET`, `PAGESPEED_API_KEY` and `APP_URL`, the same values as the
-  Worker's.
-
-Both workflows only run in the hosted copy's repository. In your own copy,
-change the repository name in their `if:` lines, and the `DATABASE_ID` in
-`first-updates.yml` to your database id. You can also start either one by
-hand from the Actions tab.
+See the runs in the Cloudflare dashboard (Workers, athena, Logs) or with
+`pnpm exec wrangler tail`. Scripts can still reach the live database with
+`DATABASE=remote` after `pnpm exec wrangler login`.
 
 ## Updating
 

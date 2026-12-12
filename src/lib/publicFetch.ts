@@ -51,11 +51,63 @@ export async function resolvePublicUrl(value: string) {
 
 type Options = { method?: "GET" | "HEAD"; headers?: Record<string, string>; signal?: AbortSignal; redirect?: "follow" | "manual"; maxBytes?: number }
 
+/** Running on Cloudflare, where sockets can't be pinned to an address. */
+const onCloudflare = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers"
+
+/**
+ * Cloudflare's own fetch, which can't reach private networks. Each hop's
+ * address is still checked (where the Worker can look it up), and the body
+ * is cut off at the size limit.
+ */
+async function cloudflareFetch(value: string, options: Options, signal: AbortSignal): Promise<Response> {
+  let current = value
+  for (let hop = 0; hop <= 5; hop++) {
+    signal.throwIfAborted()
+    let url: URL
+    try {
+      url = (await resolvePublicUrl(current)).url
+    } catch (error) {
+      if (error instanceof UnsafeUrlError) throw error
+      // No DNS lookup available here: the address rules on the name still apply.
+      url = publicUrl(current)
+    }
+    const response = await fetch(url, { method: options.method ?? "GET", headers: options.headers, signal, redirect: "manual" })
+    if (options.redirect !== "manual" && [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location")) {
+      await response.body?.cancel()
+      current = new URL(response.headers.get("location")!, url).href
+      continue
+    }
+    const limit = options.maxBytes ?? 5 * 1024 * 1024
+    const chunks: Uint8Array[] = []
+    let size = 0
+    const reader = response.body?.getReader()
+    while (reader) {
+      const { done, value: chunk } = await reader.read()
+      if (done) break
+      size += chunk.length
+      if (size > limit) {
+        await reader.cancel()
+        throw new Error("The website response is too large to check.")
+      }
+      chunks.push(chunk)
+    }
+    const headers = new Headers(response.headers)
+    headers.delete("content-encoding")
+    headers.delete("content-length")
+    const empty = options.method === "HEAD" || [204, 205, 304].includes(response.status)
+    const result = new Response(empty ? null : new Blob(chunks as BlobPart[]), { status: response.status, headers })
+    Object.defineProperty(result, "url", { value: url.href })
+    return result
+  }
+  throw new Error("The website redirects too many times.")
+}
+
 /** Resolve, validate and pin each socket's address, including every redirect. */
 export async function publicFetch(value: string, options: Options = {}): Promise<Response> {
   const signal = options.signal
     ? AbortSignal.any([options.signal, AbortSignal.timeout(25_000)])
     : AbortSignal.timeout(25_000)
+  if (onCloudflare) return cloudflareFetch(value, options, signal)
   let current = value
   for (let hop = 0; hop <= 5; hop++) {
     signal.throwIfAborted()

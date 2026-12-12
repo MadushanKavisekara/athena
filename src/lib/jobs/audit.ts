@@ -14,10 +14,12 @@ import { safeErrorMessage } from "@/lib/security"
  * Weekly runs report back in the notification bell; a run started by hand
  * shows its progress on the Audits page instead.
  */
-export async function prepareAudit(workspace: Workspace, origin: "run" | "scheduled") {
+export async function prepareAudit(workspace: Workspace, origin: "run" | "scheduled", existingRunId?: string) {
   const config = await getAuditConfig(workspace)
-  const runId = `audit_${crypto.randomUUID()}`
-  await db.insert(auditRuns).values({
+  // A run started by hand is recorded at once and finished by the jobs queue,
+  // which passes its id back in.
+  const runId = existingRunId ?? `audit_${crypto.randomUUID()}`
+  if (!existingRunId) await db.insert(auditRuns).values({
     id: runId,
     workspaceId: workspace.id,
     status: "running",

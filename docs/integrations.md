@@ -27,14 +27,15 @@ Bing uses one Bing Webmaster Tools API key for all workspaces, entered in
 Settings, Integrations and stored encrypted. Each workspace then picks its site from the
 account's verified list.
 
-GitHub Actions runs the morning schedule once a day at 00:45 UTC
-(`scripts/run-jobs.ts`, `pnpm jobs:run`). It works out what is due and runs
-it: the daily update for every connected source, and a weekly audit and index
-check (see `src/lib/jobs/schedule.ts`). A second workflow runs every hour, only
-for the first update of websites that have just connected. The
-`/api/cron/sync` and `/api/cron/job` routes do the same work over HTTP and
-require `CRON_SECRET`, but Cloudflare's free plan can cut long jobs short
-there. Sources that failed last time are retried, failures and weekly results
+A Cloudflare cron trigger runs the morning schedule once a day at 00:45 UTC
+(`scheduleJobs()` in `src/server/jobs.ts`). It works out what is due and puts
+each job on the `athena-jobs` queue: the daily update for every connected
+source, and a weekly audit, index check and AI check (see
+`src/lib/jobs/schedule.ts`). The queue runs each job on its own. A
+second trigger runs every hour, only for the first update of websites that
+never had a successful one. The `/api/cron/sync` and `/api/cron/job` routes
+do the same work over HTTP and require `CRON_SECRET`, but work after a
+response only gets about 30 seconds there. Sources that failed last time are retried, failures and weekly results
 land in the owner's notification bell, and Sync now in Settings, Integrations
 pulls immediately.
 

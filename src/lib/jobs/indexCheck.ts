@@ -13,11 +13,13 @@ import { plural } from "./audit"
  * checks report back in the notification bell, and say so when a page has
  * dropped out of Google since the last check.
  */
-export async function prepareIndexCheck(workspace: Workspace, scheduled: boolean) {
+export async function prepareIndexCheck(workspace: Workspace, scheduled: boolean, existingRunId?: string) {
   const config = await getAuditConfig(workspace)
-  const runId = `index_${crypto.randomUUID()}`
+  // A check started by hand is recorded at once and finished by the jobs
+  // queue, which passes its id back in.
+  const runId = existingRunId ?? `index_${crypto.randomUUID()}`
   const startedAt = new Date()
-  await db.insert(indexRuns).values({ id: runId, workspaceId: workspace.id, status: "running", startedAt })
+  if (!existingRunId) await db.insert(indexRuns).values({ id: runId, workspaceId: workspace.id, status: "running", startedAt })
 
   async function execute() {
     let lastWrite = 0

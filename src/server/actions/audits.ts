@@ -2,7 +2,7 @@
 import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
 import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
 
-import { after } from "@/server/request"
+import { queueOrRun } from "@/server/jobs"
 import { revalidatePath } from "@/server/request"
 import { and, eq } from "drizzle-orm"
 import { db } from "@/db"
@@ -44,7 +44,8 @@ export async function startAudit(
   }
 
   const { runId, execute } = await prepareAudit(workspace, "run")
-  after(async () => {
+  // Audits take minutes, so the jobs queue finishes them.
+  await queueOrRun({ job: "audit-run", workspaceId, runId }, async () => {
     await execute()
     revalidatePath("/audits", "layout")
   })

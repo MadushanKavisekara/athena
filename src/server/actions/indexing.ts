@@ -2,7 +2,7 @@
 import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
 import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
 
-import { after } from "@/server/request"
+import { queueOrRun } from "@/server/jobs"
 import { revalidatePath } from "@/server/request"
 import { eq } from "drizzle-orm"
 import { db } from "@/db"
@@ -28,8 +28,9 @@ export async function startIndexCheck(workspaceId: string): Promise<ActionResult
     return { ok: false, error: "A check is already running for this site." }
   }
 
-  const { execute } = await prepareIndexCheck(workspace, false)
-  after(async () => {
+  const { runId, execute } = await prepareIndexCheck(workspace, false)
+  // A check takes minutes, so the jobs queue finishes it.
+  await queueOrRun({ job: "index-run", workspaceId, runId }, async () => {
     await execute()
     revalidatePath("/indexing")
   })

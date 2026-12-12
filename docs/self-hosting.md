@@ -43,8 +43,10 @@ moving your OAuth app into production. Google describes the limits in its
 ## Hosting
 
 Deploy to your own Cloudflare account as described in [deployment](deployment.md).
-The free Workers plan is enough. The morning jobs run from GitHub Actions in
-your own repository, which needs a few repository secrets (see
+It needs Workers Paid ($5 a month), because the morning jobs and audits need
+more computing time than the free plan allows. Create the jobs queue with
+`pnpm exec wrangler queues create athena-jobs`. The morning jobs then run on
+Cloudflare's cron triggers, with no GitHub secrets (see
 [deployment](deployment.md#the-morning-jobs)). Run
 `DATABASE=remote pnpm db:bootstrap your-google-email@example.com` once to
 create the owner in the hosted database. Configure the same variables with your production `APP_URL`, both Google
@@ -83,10 +85,9 @@ sign-in requests share one installation bucket. Use the hosting provider's
 traffic controls for protection before requests reach the application.
 
 D1 has no public API of its own: only your Worker (through its binding) and
-Cloudflare API tokens for your account reach the database. Keep the token the
-morning jobs use limited to D1 and Workers Scripts, and only in your
-repository's secrets. Workspace ownership is enforced by authenticated server code within
-one database. Never give collaborators access to your Cloudflare account,
+Cloudflare API tokens for your account reach the database. The morning jobs
+run inside the Worker, so they need no API token. Workspace ownership is
+enforced by authenticated server code within one database. Never give collaborators access to your Cloudflare account,
 since it can read and change the database.
 
 ## Users and data

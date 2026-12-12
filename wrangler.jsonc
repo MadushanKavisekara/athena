@@ -3,7 +3,8 @@
   "name": "athena",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry",
+  // Pages (TanStack Start), the morning schedule and its job queue.
+  "main": "./src/server.ts",
   "observability": { "enabled": true },
   // The live address. Cloudflare manages its DNS record.
   "routes": [{ "pattern": "app.athenaco.site", "custom_domain": true }],
@@ -20,8 +21,17 @@
       "migrations_dir": "migrations"
     }
   ],
-  // The morning jobs run from GitHub Actions (scripts/run-jobs.ts): the free
-  // plan gives background work too little computing time.
+  // The morning schedule: everything due at 00:45 UTC, and each hour the
+  // first update of websites that just connected (src/server/jobs.ts).
+  "triggers": { "crons": ["45 0 * * *", "15 * * * *"] },
+  // Each website's job runs in its own invocation, one message at a time.
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "athena-jobs" }],
+    "consumers": [{ "queue": "athena-jobs", "max_batch_size": 1, "max_retries": 2, "max_concurrency": 5 }]
+  },
+  // Workers Paid: a weekly audit or a new site's first update needs more than
+  // the default 30 s of computing.
+  "limits": { "cpu_ms": 300000 },
 
   // Per-minute request budgets (src/lib/requestLimits.ts), checked without a
   // database trip. Each allows that many requests a minute per key.

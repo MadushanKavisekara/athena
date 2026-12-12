@@ -1,8 +1,8 @@
 # Working in this repo
 
 TanStack Start (Vite) · React 19 · Tailwind v4 · Drizzle + Cloudflare D1
-(SQLite), hosted on Cloudflare Workers (the free plan), with the morning
-jobs on GitHub Actions.
+(SQLite), hosted on Cloudflare Workers (Workers Paid), with the morning
+jobs on Cloudflare cron triggers and a queue.
 Read [README.md](README.md) first for the app overview, then
 [docs/architecture.md](docs/architecture.md) for the data model everything else
 follows from.
@@ -126,11 +126,25 @@ for a sign-in.
   the googleapis call shapes. The googleapis packages are far too large for a
   Worker. Node-only packages (`playwright-core`, `sharp`) never belong in
   `src/` code that a page or action reaches.
-- The free plan cuts long work short, so the morning jobs (daily sync, weekly
-  audit and index check) run from GitHub Actions: `scripts/run-jobs.ts`
-  (`pnpm jobs:run`) with `DATABASE=remote`, from
-  `.github/workflows/morning-jobs.yml` (daily at 00:45 UTC) and
-  `first-updates.yml` (hourly, first updates of newly connected websites).
+- The Worker's entry is `src/server.ts`: `fetch` (TanStack Start),
+  `scheduled` (cron triggers) and `queue`. Two cron triggers in
+  `wrangler.jsonc` start the morning schedule: `45 0 * * *` for everything
+  due (daily updates, weekly audits, index checks, AI checks) and
+  `15 * * * *` for the first update of websites that never had a successful
+  one. `scheduleJobs()` in `src/server/jobs.ts` puts each job on the
+  `athena-jobs` queue (binding `JOBS`), and the queue handler runs one job
+  per message (`max_batch_size` 1, `max_retries` 2, `max_concurrency` 5).
+  `limits.cpu_ms` is 300000, which needs Workers Paid.
+- Work after a response only gets about 30 seconds on Cloudflare. Anything
+  that takes minutes goes through the queue: Run audit and Check pages record
+  the run at once and call `queueOrRun()` (`src/server/jobs.ts`), which sends
+  an `audit-run` or `index-run` message with the `runId`. Outside Cloudflare
+  (scripts, tests) it runs after the response instead.
+- Website fetching for audits and indexing goes through `publicFetch()` in
+  `src/lib/publicFetch.ts`. On Cloudflare it uses Cloudflare's `fetch`, which
+  can't reach private networks, and still checks each hop's address where a
+  DNS lookup is available. On Node it pins each socket to the checked
+  address.
 - Search terms and pages that a page loads after it opens (the Overview's Top
   queries card, Organic Search's tables in a plain view) come through
   `src/server/actions/searchDetail.ts`. The browser keeps a copy in IndexedDB
