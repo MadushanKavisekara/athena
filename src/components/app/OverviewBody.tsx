@@ -13,8 +13,10 @@ import { shortComparison } from "@/lib/dates"
 import { describeChange, displayPath, formatters } from "@/lib/format"
 import { AI_SOURCES, type ContentStatus } from "@/lib/constants"
 import type { OverviewData } from "@/server/overview"
+import { useBrowserCached } from "@/lib/browserCache"
+import { loadTopSearches } from "@/actions/searchDetail"
 
-type TopRow = OverviewData["topQueries"][number]
+type TopRow = NonNullable<OverviewData["topQueries"]>[number]
 
 /**
  * The Overview's cards, chart and lists. `shared` is the read-only shared
@@ -149,7 +151,11 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
       </div>
 
       <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <TopSearchCard queries={topQueries} pages={topPages} />
+        {topQueries && topPages ? (
+          <TopSearchCard queries={topQueries} pages={topPages} />
+        ) : (
+          <LiveTopSearchCard workspaceId={data.workspaceId} range={data.filters.range} compare={data.filters.compare} />
+        )}
         <ContentCard items={inProgress} boardCount={boardCount} />
       </div>
     </SharedView.Provider>
@@ -166,7 +172,22 @@ const TRAFFIC_SERIES: Series[] = [
 
 
 /** Top queries or pages, switched in the card's header as on the mockup. */
-function TopSearchCard({ queries, pages }: { queries: TopRow[]; pages: TopRow[] }) {
+/**
+ * Top searches asked of Google when the card opens, kept in the browser's
+ * copy for the day so the next visit shows them at once.
+ */
+function LiveTopSearchCard({ workspaceId, range, compare }: {
+  workspaceId: string
+  range: { from: string; to: string }
+  compare: { from: string; to: string }
+}) {
+  const key = `top-searches:${workspaceId}:${range.from}:${range.to}:${compare.from}:${compare.to}`
+  const { data, error } = useBrowserCached(key, () => loadTopSearches(workspaceId, range.from, range.to, compare.from, compare.to))
+  if (data) return <TopSearchCard queries={data.queries} pages={data.pages} />
+  return <TopSearchCard queries={[]} pages={[]} status={error ? "error" : "loading"} />
+}
+
+function TopSearchCard({ queries, pages, status }: { queries: TopRow[]; pages: TopRow[]; status?: "loading" | "error" }) {
   const [view, setView] = React.useState<"queries" | "pages">("queries")
   const rows = view === "queries" ? queries : pages
   return (
@@ -184,7 +205,11 @@ function TopSearchCard({ queries, pages }: { queries: TopRow[]; pages: TopRow[] 
       }
       footer={<FooterLink href="/organic">See all {view}</FooterLink>}
     >
-      {rows.length ? (
+      {status === "loading" ? (
+        <p className="px-4 py-6 text-sm text-(--muted-2)">Loading from Google…</p>
+      ) : status === "error" ? (
+        <p className="px-4 py-6 text-sm text-(--muted-2)">Google didn't answer. Reload the page to try again.</p>
+      ) : rows.length ? (
         <ul className="divide-y divide-(--ink)/[0.05]">
           {rows.map((row) => {
             const dropped = row.positionChange != null && row.positionChange >= 1
@@ -242,7 +267,11 @@ function ContentCard({ items, boardCount }: { items: ContentRow[]; boardCount: n
         </FooterLink>
       }
     >
-      {rows.length ? (
+      {status === "loading" ? (
+        <p className="px-4 py-6 text-sm text-(--muted-2)">Loading from Google…</p>
+      ) : status === "error" ? (
+        <p className="px-4 py-6 text-sm text-(--muted-2)">Google didn't answer. Reload the page to try again.</p>
+      ) : rows.length ? (
         <ul className="divide-y divide-(--ink)/[0.05]">
           {rows.map((item) => (
             <li key={item.id} className="flex items-center gap-3 px-3.5 py-[11px]">

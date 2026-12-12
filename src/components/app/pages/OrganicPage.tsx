@@ -7,6 +7,8 @@ import { PerformanceChart } from "@/components/app/PerformanceChart"
 import { PerformanceTable } from "@/components/app/PerformanceTable"
 import { DimensionTable } from "@/components/app/DimensionTable"
 import type { OrganicPageData } from "@/routes/_main/organic"
+import { useBrowserCached } from "@/lib/browserCache"
+import { loadOrganicTables } from "@/actions/searchDetail"
 
 export function OrganicPage({ data }: { data: OrganicPageData }) {
   if (!data) return null
@@ -21,7 +23,7 @@ export function OrganicPage({ data }: { data: OrganicPageData }) {
         countries={countries}
         appearances={[]}
       />
-      <PerformanceView view={view} />
+      <PerformanceView view={view} workspaceId={workspaceId} params={data.params} />
       {breakdown && (
         <Panel
           className="mt-4"
@@ -52,10 +54,18 @@ export function OrganicPage({ data }: { data: OrganicPageData }) {
   )
 }
 
+type View = NonNullable<OrganicPageData>["view"]
+type Tables = NonNullable<Extract<View, { error: null }>["tables"]>
+type Striking = Extract<View, { error: null }>["striking"]
+
 function PerformanceView({
   view,
+  workspaceId,
+  params,
 }: {
-  view: NonNullable<OrganicPageData>["view"]
+  view: View
+  workspaceId: string
+  params: NonNullable<OrganicPageData>["params"]
 }) {
   if (view.error !== null) {
     return (
@@ -106,39 +116,10 @@ function PerformanceView({
           </p>
         )}
       </Panel>
-      <div className="mt-4 space-y-4">
-        {view.tables.map(({ dimension, title, rows, labels }) => (
-          <Panel key={dimension} title={title} bodyClassName="p-0">
-            <PerformanceTable
-              rows={rows}
-              dimension={dimension}
-              labels={labels}
-              {...view.tableProps}
-            />
-          </Panel>
-        ))}
-      </div>
-      {view.striking && (
-        <Panel
-          className="mt-4"
-          title="Striking distance"
-          description={`Queries ranking 8 to 20 with impressions on ${view.engineName}.`}
-          bodyClassName="p-0"
-        >
-          {view.striking.length > 0 ? (
-            <DimensionTable
-              rows={view.striking}
-              label="Query"
-              showChange={false}
-              limit={20}
-            />
-          ) : (
-            <EmptyState
-              title="Nothing in striking distance"
-              description="No queries in this view have impressions at positions 8 to 20."
-            />
-          )}
-        </Panel>
+      {view.tables ? (
+        <SearchTables tables={view.tables} striking={view.striking} tableProps={view.tableProps} engineName={view.engineName} />
+      ) : (
+        <LiveSearchTables workspaceId={workspaceId} params={params} tableProps={view.tableProps} engineName={view.engineName} />
       )}
       {exportData && (
         <Panel
@@ -171,6 +152,86 @@ function PerformanceView({
               />
             </details>
           ))}
+        </Panel>
+      )}
+    </>
+  )
+}
+
+type TableProps = Extract<View, { error: null }>["tableProps"]
+
+/**
+ * A plain view's tables, asked of Google and Bing once the chart shows and
+ * kept in the browser for the day, so coming back is instant.
+ */
+function LiveSearchTables({ workspaceId, params, tableProps, engineName }: {
+  workspaceId: string
+  params: NonNullable<OrganicPageData>["params"]
+  tableProps: TableProps
+  engineName: string
+}) {
+  const key = `organic-tables:${workspaceId}:${JSON.stringify(params)}`
+  const { data, error } = useBrowserCached(key, () => loadOrganicTables(workspaceId, params))
+  if (data?.error || error) {
+    return (
+      <Panel className="mt-4">
+        <EmptyState
+          title="Search terms could not be loaded"
+          description={data?.error ?? "Google or Bing didn't answer. Reload the page to try again."}
+        />
+      </Panel>
+    )
+  }
+  if (!data) {
+    return (
+      <Panel className="mt-4" title="Top queries" description="Loading from Google and Bing…">
+        <div className="h-40 animate-pulse rounded-md bg-(--raised)" />
+      </Panel>
+    )
+  }
+  return <SearchTables tables={data.tables} striking={data.striking} tableProps={tableProps} engineName={engineName} />
+}
+
+function SearchTables({ tables, striking, tableProps, engineName }: {
+  tables: Tables
+  striking: Striking
+  tableProps: TableProps
+  engineName: string
+}) {
+  return (
+    <>
+      <div className="mt-4 space-y-4">
+        {tables.map(({ dimension, title, rows, labels }) => (
+          <Panel key={dimension} title={title} bodyClassName="p-0">
+            <PerformanceTable
+              rows={rows}
+              dimension={dimension}
+              labels={labels}
+              {...tableProps}
+            />
+          </Panel>
+        ))}
+      </div>
+      {striking && (
+        <Panel
+          className="mt-4"
+          title="Striking distance"
+          description={`Queries ranking 8 to 20 with impressions on ${engineName}.`}
+          bodyClassName="p-0"
+        >
+          {striking.length > 0 ? (
+            <DimensionTable
+              rows={striking}
+              label="Query"
+              showChange={false}
+              limit={20}
+            />
+          ) : (
+            <EmptyState
+              title="Nothing in striking distance"
+              description="No queries in this view have impressions at positions 8 to 20."
+            />
+          )}
         </Panel>
       )}
     </>

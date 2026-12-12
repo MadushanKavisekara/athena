@@ -303,8 +303,12 @@ export async function collectPerformance(
 
 export async function loadPerformance(
   workspaceId: string,
-  filters: PerformanceFilters
+  filters: PerformanceFilters,
+  options: { detail?: boolean } = {}
 ): Promise<PerformanceReport> {
+  // Without detail, the saved daily totals only: search terms and pages are
+  // left for the browser to ask for (Organic Search's tables).
+  const detail = options.detail ?? true
   const workspace = await performanceWorkspace(workspaceId)
   if (filters.errors.length)
     return { ...empty(), error: filters.errors.join(" ") }
@@ -360,21 +364,21 @@ export async function loadPerformance(
         "Country, device and search appearance breakdowns require the Google view.",
     }
   const readSaved = cached(
-    async (selection: PerformanceFilters) => {
-      const report = await loadSavedPerformance(workspaceId, selection)
+    async (selection: PerformanceFilters, withDetail: boolean) => {
+      const report = await loadSavedPerformance(workspaceId, selection, withDetail)
       return {
         ...report,
         current: [...report.current],
         previous: [...report.previous],
       }
     },
-    ["saved-performance-v1", workspace.ownerEmail, workspaceId],
+    ["saved-performance-v2", workspace.ownerEmail, workspaceId],
     {
       revalidate: 60,
       tags: [performanceCacheTag(workspace.ownerEmail, workspaceId)],
     }
   )
-  const saved = await readSaved(filters)
+  const saved = await readSaved(filters, detail)
   return {
     ...saved,
     current: new Map(saved.current),
@@ -383,9 +387,12 @@ export async function loadPerformance(
 }
 async function loadSavedPerformance(
   workspaceId: string,
-  filters: PerformanceFilters
+  filters: PerformanceFilters,
+  detail: boolean
 ): Promise<PerformanceReport> {
   const compare = filters.compare !== "none"
+  // Search terms and pages come from Google and Bing, only when asked for.
+  const wantsRows = detail && filters.dimension !== "date"
   const archivedDimension = filters.dimension === "page" ? "page" : "query"
   const google = filters.engine !== "bing",
     bing = filters.engine !== "google"
@@ -401,7 +408,7 @@ async function loadSavedPerformance(
       bing && compare
         ? getMatrix(workspaceId, filters.compareRange, "bing_search")
         : new Map(),
-      google && filters.dimension !== "date"
+      google && wantsRows
         ? getDimensionWithChange(
             archivedDimension,
             workspaceId,
@@ -410,7 +417,7 @@ async function loadSavedPerformance(
             1000
           )
         : [],
-      bing && filters.dimension !== "date"
+      bing && wantsRows
         ? getBingDimensionWithChange(
             archivedDimension,
             workspaceId,
@@ -419,7 +426,7 @@ async function loadSavedPerformance(
             1000
           )
         : [],
-      google && compare && filters.dimension !== "date"
+      google && compare && wantsRows
         ? getDimensionWithChange(
             archivedDimension,
             workspaceId,
@@ -428,7 +435,7 @@ async function loadSavedPerformance(
             1000
           )
         : [],
-      bing && compare && filters.dimension !== "date"
+      bing && compare && wantsRows
         ? getBingDimensionWithChange(
             archivedDimension,
             workspaceId,
@@ -472,7 +479,7 @@ async function loadSavedPerformance(
         : bPreviousRows
   const otherDimension = archivedDimension === "query" ? "page" : "query"
   const [otherGoogle, otherBing] = await Promise.all([
-    google
+    google && detail
       ? getDimensionWithChange(
           otherDimension,
           workspaceId,
@@ -481,7 +488,7 @@ async function loadSavedPerformance(
           300
         )
       : [],
-    bing
+    bing && detail
       ? getBingDimensionWithChange(
           otherDimension,
           workspaceId,

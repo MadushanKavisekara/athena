@@ -1,0 +1,66 @@
+# The first update for websites that were just connected, every hour, so new
+# users see their history within the hour instead of the next morning.
+# A quick database check runs first; when no website is waiting, nothing is
+# installed and the run ends in seconds.
+name: First updates
+
+on:
+  schedule:
+    - cron: "20 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: morning-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    # Uses the hosted copy's database. Copies of this repository set up their own schedule.
+    if: github.repository == 'MadushanKavisekara/athena'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Any website waiting?
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The D1 database in wrangler.jsonc.
+          DATABASE_ID: eb3f2083-0670-4c40-94bc-b6bd0ea56c61
+        run: |
+          query='select count(*) as waiting from workspaces w
+            join app_users u on u.email = w.owner_email and u.active
+            where not w.is_sample
+              and (w.gsc_property is not null or w.ga4_property_id is not null or w.bing_site_url is not null)
+              and not exists (select 1 from sync_runs r where r.workspace_id = w.id and r.status = '"'"'success'"'"')'
+          waiting=$(curl -sf "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DATABASE_ID/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data "$(jq -n --arg sql "$query" '{sql: $sql}')" | jq -r '.result[0].results[0].waiting')
+          echo "Websites waiting for their first update: $waiting"
+          echo "waiting=$waiting" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.waiting != '0'
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.waiting != '0'
+        uses: pnpm/action-setup@v4
+      - if: steps.check.outputs.waiting != '0'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.check.outputs.waiting != '0'
+        run: pnpm install --frozen-lockfile --filter analytics
+      - if: steps.check.outputs.waiting != '0'
+        name: Run first updates
+        run: pnpm jobs:run
+        env:
+          JOBS_ONLY_NEW: "1"
+          JOBS_CONCURRENCY: "6"
+          DATABASE: remote
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OAUTH_TOKEN_ENCRYPTION_KEY: ${{ secrets.OAUTH_TOKEN_ENCRYPTION_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
+          APP_URL: ${{ secrets.APP_URL }}

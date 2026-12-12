@@ -30,6 +30,7 @@ import { withComparison } from "@/lib/series"
 import { formatRange } from "@/lib/dates"
 import { getLatestGscExport } from "@/db/gscExport"
 import { OrganicPage } from "@/components/app/pages/OrganicPage"
+import { organicTables, querySupportedFor, rowLabels } from "@/server/organicTables"
 
 const KEYS = [
   "clicks",
@@ -38,22 +39,6 @@ const KEYS = [
   "position",
   "position_impressions",
 ]
-
-/** Row labels for a table: country names, device names, times in PT. */
-function rowLabels(
-  rows: { key: string }[],
-  dimension: string,
-  hourly: boolean,
-) {
-  return Object.fromEntries(
-    rows.map((row) => [
-      row.key,
-      hourly
-        ? `${new Date(row.key).toLocaleString("en-GB", { timeZone: "America/Los_Angeles" })} PT`
-        : dimensionLabel(dimension, row.key),
-    ]),
-  )
-}
 
 /** The chart, the top tables, striking distance and imported breakdowns. */
 async function performanceView(
@@ -64,17 +49,15 @@ async function performanceView(
   const { filters, notice } = needsLiveGoogle(requested)
     ? fitSearchConsoleRetention(requested)
     : { filters: requested, notice: null }
-  const querySupported = ![
-    filters.searchType,
-    ...(filters.compare === "dimension" &&
-    filters.compareDimension === "searchType"
-      ? [filters.compareA, filters.compareB]
-      : []),
-  ].some((type) => ["discover", "googleNews"].includes(type))
+  const querySupported = querySupportedFor(filters)
+  // A plain view's tables (search terms and pages) are asked of Google by the
+  // browser after the chart shows, and kept there for the day. A filtered
+  // view asks Google for everything at once, as before.
+  const deferTables = !needsLiveGoogle(filters)
   const report = await loadPerformance(workspaceId, {
     ...filters,
     dimension: querySupported ? "query" : "page",
-  })
+  }, { detail: !deferTables })
   const compare = filters.compare !== "none"
   const positionAvailable = filters.engine !== "bing" && querySupported
   const engineName = { all: "Google and Bing", google: "Google", bing: "Bing" }[
@@ -139,26 +122,9 @@ async function performanceView(
       ? getAnnotations(workspaceId, filters.range)
       : [],
   ])
-  const queries = report.queries ?? [],
-    pages = report.pages ?? []
-  const tables: {
-    dimension: Filters["dimension"]
-    title: string
-    rows: typeof report.rows
-  }[] = filters.hourly
-    ? [{ dimension: "date", title: "Recent hours", rows: report.rows }]
-    : [
-        ...(querySupported
-          ? [
-              {
-                dimension: "query" as const,
-                title: "Top queries",
-                rows: queries,
-              },
-            ]
-          : []),
-        { dimension: "page", title: "Top pages", rows: pages },
-      ]
+  const { tables, striking } = deferTables
+    ? { tables: null, striking: null }
+    : organicTables(report, filters, querySupported)
   const span = spanDays(filters.range)
 
   return {
@@ -201,12 +167,7 @@ async function performanceView(
       !report.live &&
       (report.current.size < span ||
         (compare && report.previous.size < spanDays(filters.compareRange))),
-    tables: tables.map(({ dimension, title, rows }) => ({
-      dimension,
-      title,
-      rows,
-      labels: rowLabels(rows, dimension, filters.hourly),
-    })),
+    tables,
     tableProps: {
       compare,
       google: filters.engine !== "bing",
@@ -216,18 +177,7 @@ async function performanceView(
       positionAvailable:
         positionAvailable || (filters.engine === "bing" && !filters.hourly),
     },
-    striking:
-      !filters.hourly && querySupported
-        ? queries
-            .filter(
-              (row) =>
-                row.currentReturned !== false &&
-                row.impressions > 0 &&
-                row.position >= 8 &&
-                row.position <= 20,
-            )
-            .sort((a, b) => b.impressions - a.impressions)
-        : null,
+    striking,
     exportData,
   }
 }
@@ -277,6 +227,7 @@ const loadOrganic = createServerFn()
     ])
     return {
       workspaceId: workspace.id,
+      params,
       filters,
       countries: countryOptions,
       view,

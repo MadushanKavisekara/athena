@@ -29,6 +29,7 @@
     "test:profile-photos": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-profile-photos.ts",
     "test:accounts": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-accounts.ts",
     "test:sidebar": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-sidebar.ts",
+    "jobs:run": "tsx --import ./scripts/server-cli.mjs scripts/run-jobs.ts",
     "audit:run": "tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/audit-run.ts",
     "test:audit": "tsx --import ./scripts/server-cli.mjs scripts/test-audit.ts",
     "db:migrate": "wrangler d1 migrations apply athena --remote",
