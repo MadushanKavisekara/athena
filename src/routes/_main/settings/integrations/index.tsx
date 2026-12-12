@@ -80,7 +80,12 @@ const loadIntegrations = createServerFn()
           ? params.googleError
           : null
     const notice =
-      typeof params.sync === "string" ? params.sync : params.google ? "Google connected." : null
+      typeof params.sync === "string"
+        ? params.sync
+        : params.google === "cancelled"
+          ? "Google wasn't connected. You can try again any time."
+          : params.google ? "Google connected." : null
+    const quiet = params.google === "cancelled"
 
     return {
       workspace,
@@ -93,6 +98,7 @@ const loadIntegrations = createServerFn()
       openSource,
       error,
       notice,
+      quiet,
       syncs: syncs.map((s) => ({
         id: s.id,
         provider: s.provider,
@@ -119,13 +125,13 @@ export const Route = createFileRoute("/_main/settings/integrations/")({
 function IntegrationsPage() {
   const data = Route.useLoaderData()
   if (!data) return null
-  const { workspace, seoConnection, postHog, bing, sources, byProvider, nextToConnect, openSource, error, notice, syncs } = data
+  const { workspace, seoConnection, postHog, bing, sources, byProvider, nextToConnect, openSource, error, notice, quiet, syncs } = data
 
   return (
     <div className="space-y-3.5">
       {(error || notice) && (
-        <p className={cx("flex items-center gap-2 text-sm", error ? "text-(--bad-text)" : "text-(--good-text)")}>
-          <span className={cx("size-1.5 rounded-full", error ? "bg-(--bad)" : "bg-(--good)")} aria-hidden />
+        <p className={cx("flex items-center gap-2 text-sm", error ? "text-(--bad-text)" : quiet ? "text-(--fg-3)" : "text-(--good-text)")}>
+          <span className={cx("size-1.5 rounded-full", error ? "bg-(--bad)" : quiet ? "bg-(--fg-3)" : "bg-(--good)")} aria-hidden />
           {error ?? notice}
         </p>
       )}
