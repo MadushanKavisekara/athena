@@ -4,7 +4,7 @@ import BrandLogo from "../components/BrandLogo.astro"
 import ProductDemo from "../demo/ProductDemo"
 import Showcase from "../demo/Showcase"
 import Setup from "../demo/Setup"
-import { RiArrowDownLine, RiBankCardFill, RiDownload2Fill, RiEyeFill, RiGithubFill, RiLockFill } from "@remixicon/react"
+import { RiArrowDownLine, RiBankCardFill, RiDownload2Fill, RiEyeFill, RiGithubFill, RiLockFill, RiPriceTag3Fill } from "@remixicon/react"
 import { brands, type BrandId } from "../brands"
 import { CONTACT_EMAIL, GET_STARTED_URL, GITHUB_URL } from "../consts"
 
@@ -30,9 +30,9 @@ const principles = [
 /** The Athena bolt, as in the logo. */
 const bolt = "M332 0 L344 2 L354 10 L358 16 L358 26 L288 272 L418 274 L428 282 L430 286 L430 298 L426 310 L422 316 L410 326 L112 538 L104 542 L86 542 L78 536 L74 528 L74 516 L90 462 L130 318 L254 272 L16 272 L8 268 L2 258 L0 246 L4 234 L16 222 L52 196 L316 8Z"
 
-const headline = "One dashboard for Google, Bing and AI search."
+const headline = "Open-source dashboard for SEO & AI search."
 const heroPoints = [
-  { icon: RiGithubFill, label: "Free and open source" },
+  { icon: RiPriceTag3Fill, label: "Free to use" },
   { icon: RiBankCardFill, label: "No card needed" },
 ]
 
@@ -79,8 +79,8 @@ const faqSchema = JSON.stringify({
 
 ---
 <Base
-  title="Athena · One dashboard for Google, Bing and AI search"
-  description="Search Console, Google Analytics, Bing and AI search in one dashboard: see visits from AI assistants, whether ChatGPT and Google's AI Overviews cite you, keyword targets and weekly site audits. Free to use."
+  title="Athena · Open-source dashboard for SEO & AI search"
+  description="The open-source dashboard for SEO and AI search: Search Console, Google Analytics and Bing in one place. See visits from AI assistants, whether ChatGPT and Google's AI Overviews cite you, keyword targets and weekly site audits. Free to use."
 >
   <script type="application/ld+json" slot="head" set:html={faqSchema} />
 
@@ -99,7 +99,7 @@ const faqSchema = JSON.stringify({
         ))}
       </h1>
       <p data-anim="up-lg" style="--d:0.6s" class="hero-text mx-auto mt-5 max-w-[440px] text-[16px] leading-[1.55] text-balance">
-        Clicks, rankings and AI visits, plus the work that moves them. Free to use.
+        Clicks, rankings and AI visits, plus the work that moves them.
       </p>
       <div data-anim="up" style="--d:0.8s" class="mt-8 flex flex-wrap justify-center gap-2.5">
         <a href={GET_STARTED_URL} class="site-btn site-btn-primary hero-btn-primary h-9 px-3.5 text-[14px]">Start free with Google</a>

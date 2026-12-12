@@ -126,7 +126,7 @@ body {
   --color-channel-organic: var(--accent);
 }
 /*
- * The blue glow from the share image (og-open-source.png), measured from it:
+ * The blue glow from the share image (og-athena.png), measured from it:
  * the app's dark accent at the top centre, fading through deep blue to the
  * dark band colour just above the product window. It is about 0.83 of the
  * width across and, like the picture, fades out where the product starts.
