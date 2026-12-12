@@ -4,10 +4,11 @@
  * results on target keywords, and one AI Visibility search. Safe to run
  * again: it replaces what it added before.
  *
- *   tsx --import ./scripts/server-cli.mjs scripts/seed-ai.ts   (with DATABASE_URL set to the demo database)
+ *   tsx --import ./scripts/server-cli.mjs scripts/seed-ai.ts   (with ATHENA_STATE_DIR=.local/demo/state, the demo database)
  */
 import { randomUUID } from "node:crypto"
 import { and, eq, sql } from "drizzle-orm"
+import { bulkInsert, runBatch } from "../src/db/bulk"
 import { db } from "../src/db"
 import { aiCitations, keywords, notifications, seoDataConnections, seoResearchRuns, settings, workspaces } from "../src/db/schema"
 import { normalizeAiVisibility } from "../src/lib/dataforseo/api"
@@ -93,7 +94,7 @@ export async function seedAiSearch() {
       })
     }
   })
-  await db.insert(aiCitations).values(rows)
+  await runBatch(bulkInsert(aiCitations, rows))
 
   const upsert = (key: string, value: unknown) =>
     db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } })

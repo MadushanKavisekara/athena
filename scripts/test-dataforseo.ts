@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
-import { eq, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { prepareTestDb } from "./test-db"
 import { db } from "../src/db"
 import { appUsers, seoResearchRuns } from "../src/db/schema"

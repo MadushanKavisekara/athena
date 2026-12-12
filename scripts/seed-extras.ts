@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto"
 import { eq } from "drizzle-orm"
 import { subDays, subWeeks, startOfWeek } from "date-fns"
+import { bulkInsert, runBatch } from "../src/db/bulk"
 import { db } from "../src/db"
 import {
   appUsers,
@@ -151,7 +152,7 @@ async function connectSources(ownerEmail: string) {
       })
     }
   }
-  await db.insert(syncRuns).values(runs)
+  await runBatch(bulkInsert(syncRuns, runs))
 
   await db.insert(imports).values([
     { id: "imp_rankings", workspaceId: WS, filename: "semrush-positions-oct.csv", target: "rankings", rowsImported: 214, rowsSkipped: 3, createdAt: daysAgo(6) },
@@ -186,7 +187,7 @@ async function seedBing() {
       rows.push({ workspaceId: WS, dimension: "page", key: SITE + path, date, clicks, impressions: Math.round(clicks * (22 + rand() * 20) + 30), position: Math.max(1, 3 + i * 1.1 + (rand() - 0.5) * 2) })
     })
   }
-  for (let i = 0; i < rows.length; i += 400) await db.insert(bingSearchStats).values(rows.slice(i, i + 400))
+  await runBatch(bulkInsert(bingSearchStats, rows))
 }
 
 /** Bing's AI Performance exports: pages twice (for a comparison), queries and daily. */
@@ -218,7 +219,7 @@ async function seedBingAi() {
         rows.push({ importId: u.id, date: toISO(subDays(END, i)), citations: Math.round((40 + (29 - i) * 1.2) * (0.75 + rand() * 0.5)) })
       }
     }
-    await db.insert(bingAiRows).values(rows)
+    await runBatch(bulkInsert(bingAiRows, rows))
   }
 }
 
@@ -354,7 +355,7 @@ async function seedIndexing() {
       previousVerdict: s?.previousVerdict ?? null, previousCoverageState: s?.previousCoverageState ?? null, droppedAt: s?.droppedAt ?? null,
     }
   })
-  await db.insert(indexPages).values(rows)
+  await runBatch(bulkInsert(indexPages, rows))
 }
 
 /** Three rivals with two monthly Semrush files each. */
@@ -382,7 +383,7 @@ async function seedCompetitors() {
         keywordsCount: Math.round(2400 * r.strength * (1 + n * 0.06)), traffic: Math.round(18000 * r.strength * (1 + n * 0.08)),
         authorityScore: r.authority + n, referringDomains: r.refs + n * 40, importedAt: subDays(new Date(), age),
       })
-      await db.insert(competitorKeywords).values(keywords)
+      await runBatch(bulkInsert(competitorKeywords, keywords))
     }
   }
 }

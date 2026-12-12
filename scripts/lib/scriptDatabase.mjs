@@ -3,6 +3,7 @@
 //
 //   memory  a fresh, empty database with the migrations applied (tests)
 //   local   the local copy in .wrangler/state, shared with `pnpm dev`
+//           (or in ATHENA_STATE_DIR, as the sample-data demo sets it)
 //   remote  the live database on Cloudflare (needs `wrangler login`)
 //
 // Loaded only by src/db/index.ts outside a request, never by the Worker.
@@ -42,7 +43,7 @@ export async function openScriptDatabase(mode) {
   const { getPlatformProxy } = await import("wrangler")
   const proxy = await getPlatformProxy({
     configPath: mode === "remote" ? remoteConfig() : `${root}wrangler.jsonc`,
-    persist: mode === "memory" ? false : true,
+    persist: mode === "memory" ? false : process.env.ATHENA_STATE_DIR ? { path: `${process.env.ATHENA_STATE_DIR}/v3` } : true,
     remoteBindings: mode === "remote",
     envFiles: [],
   })
@@ -54,7 +55,7 @@ export async function openScriptDatabase(mode) {
         await binding.prepare(statement).run()
       }
     }
-  } else if (mode === "local" && !existsSync(`${root}.wrangler/state`)) {
+  } else if (mode === "local" && !existsSync(process.env.ATHENA_STATE_DIR ?? `${root}.wrangler/state`)) {
     console.warn("No local database yet. Run `pnpm db:migrate:local` first.")
   }
   return { binding, dispose: () => proxy.dispose() }

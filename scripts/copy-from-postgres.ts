@@ -34,16 +34,21 @@ const MAX_STATEMENT = 90_000
 /** Keeps each file small enough to upload comfortably. */
 const MAX_FILE = 40_000_000
 
-function literal(column: Column, value: unknown): string {
+/** The value as D1 stores it: timestamps as milliseconds, true/false as 1/0, JSON as text. */
+function stored(column: Column, value: unknown): unknown {
+  if (value === null || value === undefined) return null
+  return column.mapToDriverValue(value)
+}
+
+function literal(value: unknown): string {
   if (value === null || value === undefined) return "NULL"
-  const config = column as unknown as { mode?: string; columnType: string }
-  if (config.mode === "timestamp_ms") return String(new Date(value as string | Date).getTime())
-  if (config.mode === "boolean") return value ? "1" : "0"
-  if (config.mode === "json") return `'${JSON.stringify(value).replace(/'/g, "''")}'`
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "NULL"
   if (typeof value === "bigint") return value.toString()
   return `'${String(value).replace(/'/g, "''")}'`
 }
+
+/** Long text (a whole site audit) arrives in pieces this size. */
+const PIECE = 40_000
 
 async function main() {
   const out = process.argv[2]
@@ -80,6 +85,7 @@ async function main() {
     const table = tables.get(name)
     if (!table) continue
     const columns = Object.values(getTableColumns(table)) as Column[]
+    const key = columns.find((c) => c.primary)
     const names = columns.map((c) => `"${c.name}"`).join(", ")
     const head = `INSERT INTO "${name}" (${names}) VALUES `
     let rows: string[] = []
@@ -94,11 +100,29 @@ async function main() {
     const cursor = sql.unsafe(`SELECT ${columns.map((c) => `"${c.name}"`).join(", ")} FROM "${name}"`).cursor(2000)
     for await (const page of cursor) {
       for (const row of page) {
-        const tuple = `(${columns.map((c) => literal(c, row[c.name])).join(", ")})`
+        const values = columns.map((c) => stored(c, row[c.name]))
+        // A value too long for one statement starts empty and is appended to
+        // in pieces after the row is in.
+        const pieces: { column: Column; text: string }[] = []
+        values.forEach((value, i) => {
+          if (typeof value === "string" && value.length > PIECE && key) {
+            pieces.push({ column: columns[i], text: value })
+            values[i] = ""
+          }
+        })
+        const tuple = `(${values.map(literal).join(", ")})`
         if (bytes + tuple.length + 1 > MAX_STATEMENT) flush()
         rows.push(tuple)
         bytes += tuple.length + 1
         counts[name]++
+        if (pieces.length) {
+          flush()
+          for (const { column, text } of pieces) {
+            for (let at = 0; at < text.length; at += PIECE) {
+              add(`UPDATE "${name}" SET "${column.name}" = "${column.name}" || ${literal(text.slice(at, at + PIECE))} WHERE "${key!.name}" = ${literal(stored(key!, row[key!.name]))};`)
+            }
+          }
+        }
       }
     }
     flush()

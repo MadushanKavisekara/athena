@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm"
  *
  *   pnpm db:seed
  */
+import { bulkInsert, runBatch } from "../src/db/bulk"
 import { db, dbReady } from "../src/db"
 import {
   workspaces,
@@ -129,9 +130,7 @@ const PAGE_POOL = [
 ]
 
 async function main() {
-  const databaseUrl = process.env.DATABASE_URL ?? ""
-  const local = databaseUrl.startsWith("pglite:") || ["localhost", "127.0.0.1", "[::1]"].includes(new URL(databaseUrl).hostname)
-  if (!local) throw new Error("Sample data requires a local database. Never seed the hosted database.")
+  if (process.env.DATABASE === "remote") throw new Error("Sample data requires a local database. Never seed the hosted database.")
   await dbReady
   // Sample data is opt-in and never clears an existing installation.
   const existing = await db.select({ id: workspaces.id }).from(workspaces).limit(1)
@@ -294,19 +293,10 @@ async function main() {
       }
     }
 
-    const chunked = async <T,>(
-      rows: T[],
-      insert: (chunk: T[]) => Promise<unknown>,
-    ) => {
-      for (let i = 0; i < rows.length; i += 400) {
-        await insert(rows.slice(i, i + 400))
-      }
-    }
-
-    await chunked(facts, (c) => upsertFacts(c))
-    await chunked(aiRows, (c) => db.insert(aiReferralDaily).values(c))
-    await chunked(queryRows, (c) => db.insert(gscQueryDaily).values(c))
-    await chunked(pageRows, (c) => db.insert(gscPageDaily).values(c))
+    await upsertFacts(facts)
+    await runBatch(bulkInsert(aiReferralDaily, aiRows))
+    await runBatch(bulkInsert(gscQueryDaily, queryRows))
+    await runBatch(bulkInsert(gscPageDaily, pageRows))
 
     // Tracked keywords + a year of positions (CSV-sourced, as in real life).
     const kwRows: (typeof keywords.$inferInsert)[] = []
@@ -340,8 +330,8 @@ async function main() {
         })
       }
     })
-    await db.insert(keywords).values(kwRows)
-    await chunked(rankRows, (c) => db.insert(keywordRankings).values(c))
+    await runBatch(bulkInsert(keywords, kwRows))
+    await runBatch(bulkInsert(keywordRankings, rankRows))
 
     // Backlinks: weekly snapshots, the cadence you'd realistically export.
     const blRows: (typeof backlinkSnapshots.$inferInsert)[] = []
@@ -363,7 +353,7 @@ async function main() {
         source: "csv",
       })
     }
-    await db.insert(backlinkSnapshots).values(blRows)
+    await runBatch(bulkInsert(backlinkSnapshots, blRows))
 
     const contentTitles = [
       "SEO reporting dashboard guide",
@@ -425,7 +415,7 @@ async function main() {
         }
       },
     )
-    await db.insert(contentItems).values(contentRows)
+    await runBatch(bulkInsert(contentItems, contentRows))
   }
 
   // One hand-entered override, so the provenance badges and the "manual wins"
@@ -503,7 +493,8 @@ async function main() {
   void differenceInCalendarDays
 }
 
-main().then(() => process.exit(0)).catch(() => {
+main().then(() => process.exit(0)).catch((error) => {
+  if (process.env.SEED_DEBUG) console.error(error)
   console.error("Sample data setup failed. Use an empty database and check the server configuration.")
   process.exit(1)
 })

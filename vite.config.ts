@@ -8,7 +8,11 @@ export default defineConfig({
   server: { port: 3000 },
   resolve: { tsconfigPaths: true },
   plugins: [
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    // ATHENA_STATE_DIR keeps a separate local database (the sample-data demo).
+    cloudflare({
+      viteEnvironment: { name: "ssr" },
+      persistState: process.env.ATHENA_STATE_DIR ? { path: process.env.ATHENA_STATE_DIR } : true,
+    }),
     tailwindcss(),
     tanstackStart({
       router: { routesDirectory: "routes", generatedRouteTree: "routeTree.gen.ts" },
