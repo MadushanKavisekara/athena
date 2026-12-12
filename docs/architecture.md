@@ -3,8 +3,9 @@
 [Back to the README](../README.md)
 
 Built with TanStack Start, React 19, Tailwind v4 and Tremor Raw, with Drizzle
-on Cloudflare D1 (SQLite), hosted on Cloudflare Workers (the free plan is
-enough). The morning jobs run from GitHub Actions.
+on Cloudflare D1 (SQLite), hosted on Cloudflare Workers (Workers Paid). The
+morning jobs run on Cloudflare too: cron triggers put each job on a
+Cloudflare Queue, and the same Worker runs them.
 
 ## The data model
 
@@ -197,6 +198,8 @@ Indexing is off; the daily update always runs.
 
 ```
 src/
+  server.ts            the Worker: pages, cron triggers and the jobs queue
+  server/jobs.ts       schedules the morning jobs and runs each queued one
   app/
     (main)/            dashboard pages, one folder per sidebar item
     actions/           server actions (entry, imports, syncs, audits, ...)
@@ -220,8 +223,8 @@ src/
     jobs/              the morning schedule, weekly audit and index check
 migrations/            SQL migrations (D1)
 marketing/             the Astro marketing site
-scripts/               seed, sync, audit runner, morning jobs and tests
-.github/workflows/     checks, and the morning jobs on a schedule
+scripts/               seed, sync, audit runner and tests
+.github/workflows/     checks
 ```
 
 See [AGENTS.md](../AGENTS.md) for contributor rules and [development](development.md) for commands and checks.
