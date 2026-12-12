@@ -1,0 +1,17 @@
+---
+// Old waitlist links: sign-up is open now, so they go straight to sign-in.
+import { GET_STARTED_URL } from "../consts"
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content={`0; url=${GET_STARTED_URL}`} />
+    <link rel="canonical" href={GET_STARTED_URL} />
+    <meta name="robots" content="noindex" />
+    <title>Get started · Athena</title>
+  </head>
+  <body>
+    <p><a href={GET_STARTED_URL}>Continue to sign in</a></p>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+---
+import { brands, type BrandId } from "../brands"
+
+interface Props {
+  id: BrandId
+  class?: string
+  /** Hide from screen readers when a name is written beside the logo. */
+  decorative?: boolean
+}
+const { id, class: className = "size-4", decorative = false } = Astro.props
+const brand = brands[id]
+// Each drawing gets its own gradient ids, so repeated logos don't clash.
+const prefix = `b${Math.random().toString(36).slice(2, 8)}-`
+const body = brand.body.replaceAll("$", prefix)
+---
+<svg
+  viewBox={brand.viewBox}
+  class={className}
+  role={decorative ? undefined : "img"}
+  aria-label={decorative ? undefined : brand.name}
+  aria-hidden={decorative ? "true" : undefined}
+  set:html={body}
+/>

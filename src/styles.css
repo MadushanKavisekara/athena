@@ -1,0 +1,469 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";
+
+@source "./";
+@plugin "@tailwindcss/forms";
+
+/* The root layout sets `dark` or `light` on <html> from the person's theme
+   (Settings > Profile). Tremor's own `dark:` styles follow the same class. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Self-hosted fonts, named the way the theme below expects. */
+:root {
+  --font-instrument-sans: "Instrument Sans Variable";
+  --font-geist-mono: "Geist Mono";
+}
+
+/*
+ * Theme colours. Components use these by name (text-(--fg), bg-(--raised)),
+ * never a fixed hex, so one switch on <html> recolours the whole app. Dark is
+ * the default; `.light` overrides. The accent blue is #2557e8 on light and
+ * #4d7cff on dark, with dark text on it in dark mode.
+ */
+:root,
+.dark {
+  color-scheme: dark;
+  --bg: #1a1a1a;
+  --surface: #202020;
+  --surface-hover: #292929;
+  --panel: #272727;
+  --panel-hover: #2d2d2d;
+  --sunken: #171717;
+  --raised: #2c2c2c;
+  --input-bg: #202020;
+  --popover: #202020;
+  --fg: #f4f4f1;
+  --fg-2: #cfcfcf;
+  --fg-3: #a4a4a4;
+  --muted: #8a8a8a;
+  --muted-2: #7f7f7f;
+  --dim: #676767;
+  --line: #292929;
+  --line-strong: #393939;
+  /* What thin overlays are made of: white on dark, black on light. */
+  --ink: #ffffff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 35%);
+  --popover-shadow: 0 16px 40px rgb(0 0 0 / 50%), 0 0 0 1px #0e0e0e;
+  --accent: #4d7cff;
+  --accent-hover: #6b92ff;
+  --on-accent: #0a0d16;
+  /* Chart series, in order: brand blue, then vibrant hues that stay apart. */
+  --chart-1: var(--accent);
+  --chart-2: #e879f9;
+  --chart-3: #22d3ee;
+  --chart-4: #f472b6;
+  --chart-5: #34d399;
+  --chart-6: #fb923c;
+  --chart-7: #facc15;
+  /* Status colours: bright on dark. Text, tags and bars all use these. */
+  --sel-bg: #2e2e2e;
+  --sel-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%);
+  --button-shadow: 0 0 0 1px rgb(255 255 255 / 9%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  --good: #4ade80;
+  --fair: #a3e635;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --good-text: var(--good);
+  --fair-text: var(--fair);
+  --warn-text: var(--warn);
+  --bad-text: var(--bad);
+  --chart-2-text: var(--chart-2);
+  --chart-3-text: var(--chart-3);
+  --chart-4-text: var(--chart-4);
+  --chart-5-text: var(--chart-5);
+  --chart-6-text: var(--chart-6);
+  --chart-7-text: var(--chart-7);
+}
+
+/*
+ * Light theme, modelled on coss ui (coss.com/ui): pure neutral greys, a
+ * #fafafa page, white panels with a thin 8% border and no shadow, and
+ * selections as a 4% grey fill with no outline. The card frame is only a
+ * touch darker than the page, so white panels sit softly inside it. Colours
+ * come in two strengths, as coss does: vivid fills for bars, rings and lines,
+ * and deeper text shades (*-text, the 700s) that read at 4.5:1 on white.
+ */
+.light {
+  color-scheme: light;
+  --bg: #fafafa;
+  --surface: #f4f4f4;
+  --surface-hover: #eeeeee;
+  --panel: #ffffff;
+  --panel-hover: #fafafa;
+  --sunken: #ffffff;
+  --raised: #f2f2f2;
+  --input-bg: #ffffff;
+  --popover: #ffffff;
+  --fg: #262626;
+  --fg-2: #3a3a3a;
+  --fg-3: #525252;
+  --muted: #686868;
+  --muted-2: #6b6b6b;
+  --dim: #737373;
+  --line: #ebebeb;
+  --line-strong: #e2e2e2;
+  --ink: #000000;
+  --shadow: 0 0 #0000;
+  --popover-shadow: 0 10px 28px rgb(0 0 0 / 10%), 0 0 0 1px rgb(0 0 0 / 8%);
+  --sel-bg: rgb(0 0 0 / 5%);
+  --sel-shadow: none;
+  /* One soft border and a faint lift, never a double outline. */
+  --button-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  --accent: #2557e8;
+  --accent-hover: #1d47cc;
+  --on-accent: #ffffff;
+  /* Accent and status colours are the dark theme's own, softer than deep
+     shades on white. Shapes (bars, dots, lines, tag tints) use them as they
+     are; words use the same hue deepened toward the text colour so a tag
+     still reads on white. */
+  --chart-2: #e879f9;
+  --chart-3: #22d3ee;
+  --chart-4: #f472b6;
+  --chart-5: #34d399;
+  --chart-6: #fb923c;
+  --chart-7: #facc15;
+  --good: #4ade80;
+  --fair: #a3e635;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --good-text: color-mix(in oklab, var(--good) 50%, #262626);
+  --fair-text: color-mix(in oklab, var(--fair) 50%, #262626);
+  --warn-text: color-mix(in oklab, var(--warn) 50%, #262626);
+  --bad-text: color-mix(in oklab, var(--bad) 62%, #262626);
+  --chart-2-text: color-mix(in oklab, var(--chart-2) 58%, #262626);
+  --chart-3-text: color-mix(in oklab, var(--chart-3) 50%, #262626);
+  --chart-4-text: color-mix(in oklab, var(--chart-4) 58%, #262626);
+  --chart-5-text: color-mix(in oklab, var(--chart-5) 50%, #262626);
+  --chart-6-text: color-mix(in oklab, var(--chart-6) 58%, #262626);
+  --chart-7-text: color-mix(in oklab, var(--chart-7) 45%, #262626);
+}
+
+/* Dark text on a light background looks thin with the dark theme's
+   smoothing; light mode draws text at its full weight. */
+html.light {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+@theme {
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Neutral charcoal palette sampled from the UI reference. Keep
+     these values literal so the product shell and every vendored primitive
+     resolve to the same neutral scale. */
+  --color-gray-50: #f4f4f4;
+  --color-gray-100: #e7e7e7;
+  --color-gray-200: #d3d3d3;
+  --color-gray-300: #cfcfcf;
+  --color-gray-400: #a4a4a4;
+  --color-gray-500: #7f7f7f;
+  --color-gray-600: #676767;
+  --color-gray-700: #454545;
+  --color-gray-800: #292929;
+  --color-gray-900: #202020;
+  --color-gray-950: #1a1a1a;
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  /* The inner layer of a card: a step above the surface that frames it. */
+  --color-panel: var(--panel);
+  --color-panel-hover: var(--panel-hover);
+  /*
+   * The brand blue. The vendored Tremor primitives,
+   * chart colour names and stored channel colours all say "blue" for the
+   * primary accent, so the scale is defined here; 500 and 600 follow the
+   * theme (#2557e8 on light, #4d7cff on dark).
+   */
+  --color-blue-50: #eef3ff;
+  --color-blue-100: #dce6fe;
+  --color-blue-200: #bfd0fd;
+  --color-blue-300: #93b1fb;
+  --color-blue-400: #5f86f5;
+  --color-blue-500: var(--accent);
+  --color-blue-600: var(--accent-hover);
+  --color-blue-700: #1a3ba6;
+  --color-blue-800: #1a3486;
+  --color-blue-900: #1b2f6b;
+  --color-blue-950: #131e42;
+
+  --color-amber-500: #f7811e;
+
+  /* Channel accents: one hue per SEO channel, used across every chart. */
+  --color-channel-organic: var(--color-blue-500);
+  --color-channel-ai: var(--color-violet-500);
+
+  --animate-hide: hide 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-down-and-fade: slideDownAndFade 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-up-and-fade: slideUpAndFade 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-left-and-fade: slideLeftAndFade 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-right-and-fade: slideRightAndFade 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-dialog-overlay-show: dialogOverlayShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-dialog-content-show: dialogContentShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /*
+   * These animate the individual `translate` and `scale` properties rather
+   * than `transform`.
+   *
+   * Tailwind v4 emits utilities like `-translate-x-1/2` as the standalone
+   * `translate` property. A keyframe that sets `transform` does not override
+   * that, it composes with it, so a centred dialog animating a
+   * `transform: translate(-50%, -50%)` gets shifted twice and flies in from
+   * the top left before snapping back. Using the individual properties keeps
+   * positioning and animation from fighting each other.
+   */
+  @keyframes hide {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes slideDownAndFade {
+    from { opacity: 0; translate: 0 -6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes slideUpAndFade {
+    from { opacity: 0; translate: 0 6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes slideLeftAndFade {
+    from { opacity: 0; translate: 6px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes slideRightAndFade {
+    from { opacity: 0; translate: -6px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes dialogOverlayShow {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  /* Centring stays entirely with the translate utilities; this only grows. */
+  @keyframes dialogContentShow {
+    from { opacity: 0; scale: 0.96; }
+    to { opacity: 1; scale: 1; }
+  }
+}
+
+/*
+ * Surfaces come in two layers. The outer `shell` is a step above the page and
+ * carries the words around the data: a title, a comparison, a footer link.
+ * The inner `panel` is a step above the shell and holds the data itself.
+ * Panel and KpiCard build the two layers for real; a plain `card` draws the
+ * same look on one element (the shell is its thick border), for notices and
+ * small tiles that have no header of their own. Tune the look here, not in
+ * each component.
+ */
+@utility shell {
+  border-radius: 1rem;
+  padding: 4px;
+  background-color: var(--color-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent),
+    var(--shadow);
+}
+
+@utility panel {
+  border-radius: 0.75rem;
+  background-color: var(--color-panel);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+@utility card {
+  border: 4px solid var(--color-surface);
+  border-radius: 1rem;
+  background-color: var(--color-panel);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent),
+    var(--shadow),
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+/* Whatever is chosen right now: the open page in the sidebar, the active tab,
+   the picked option in a switch. A soft chip, never a hard outline. */
+@utility selected {
+  background-color: var(--sel-bg);
+  box-shadow: var(--sel-shadow);
+}
+
+/* Something you can click. Pair with `card`, or put it on a `panel`. */
+@utility card-interactive {
+  transition: background-color 150ms cubic-bezier(0.25, 1, 0.5, 1);
+  &:hover {
+    background-color: var(--color-panel-hover);
+  }
+}
+
+/* The tinted lane that holds cards, as on the content board. */
+@utility lane {
+  border-radius: 0.875rem;
+  background-color: color-mix(in srgb, var(--ink) 2.5%, transparent);
+}
+
+@layer base {
+  * {
+    @apply border-gray-200 dark:border-gray-800;
+  }
+  html {
+    background-color: var(--bg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-size: 14px;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  [role="tab"],
+  [role="menuitem"] {
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--fg);
+}
+
+/* Native scrolling, with the same charcoal finish as the app's controls. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--dim) var(--surface);
+}
+
+/* Let WebKit's themed track stay visible on systems with overlay scrollbars. */
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: var(--surface);
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid var(--surface);
+  border-radius: 8px;
+  background: var(--dim);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--fg-3);
+}
+
+@media (forced-colors: active) {
+  * { scrollbar-color: auto; }
+  *::-webkit-scrollbar { width: auto; height: auto; }
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner,
+  *::-webkit-scrollbar-thumb,
+  *::-webkit-scrollbar-thumb:hover { background: revert; border: revert; border-radius: revert; }
+}
+
+/* Radix and Tremor primitives live in a vendored layer. These narrow
+   selectors apply the shared CRM finish without forking those components. */
+button[role="combobox"],
+input,
+textarea {
+  border-color: color-mix(in srgb, var(--ink) 9%, transparent) !important;
+  background-color: var(--input-bg) !important;
+  color: var(--fg);
+  box-shadow: none !important;
+}
+
+button[role="combobox"] {
+  min-height: 34px;
+  border-radius: 9px;
+  padding-inline: 10px;
+  font-size: 13.5px;
+}
+
+button[role="combobox"]:hover,
+input:hover,
+textarea:hover {
+  background-color: var(--color-surface-hover) !important;
+}
+
+[role="menu"],
+[role="listbox"] {
+  border-color: var(--line) !important;
+  border-radius: 10px;
+  background: var(--popover) !important;
+  box-shadow: var(--popover-shadow) !important;
+}
+
+[role="dialog"] {
+  border-color: var(--line) !important;
+  border-radius: 14px;
+  background: var(--popover) !important;
+  box-shadow: var(--popover-shadow) !important;
+}
+
+table[tremor-id="tremor-raw"] thead th {
+  height: 40px;
+  padding-block: 0;
+  border-color: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+table[tremor-id="tremor-raw"] tbody td {
+  height: 44px;
+  padding-block: 10px;
+  border-color: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--fg-2);
+  font-size: 14px;
+}
+
+table[tremor-id="tremor-raw"] tbody tr {
+  transition: background-color 150ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+table[tremor-id="tremor-raw"] tbody tr:hover {
+  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+}
+
+:is(button, a)[tremor-id="tremor-raw"]:not([role="checkbox"], [role="switch"]) {
+  min-height: 34px;
+  border-radius: 8px;
+  padding-block: 0;
+  box-shadow: var(--button-shadow);
+}
+
+:is(button, a)[tremor-id="tremor-raw"].bg-blue-500:not([role="checkbox"]),
+:is(button, a)[tremor-id="tremor-raw"].dark\:bg-blue-500:not([role="checkbox"]) {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 20%),
+    inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+
+/* Text on the blue accent: white on light, near-black on dark, as on the
+   brand site. Covers primary buttons and ticked checkboxes. */
+:is(button, a)[tremor-id="tremor-raw"].bg-blue-500:not([role="checkbox"]):not(:disabled),
+button[role="checkbox"][tremor-id="tremor-raw"]:is([data-state="checked"], [data-state="indeterminate"]):not([data-disabled]) {
+  color: var(--on-accent) !important;
+}
+
+:is(button, a)[tremor-id="tremor-raw"].dark\:bg-gray-950:not([role="checkbox"], [role="switch"]) {
+  border-color: var(--line-strong) !important;
+  background-color: var(--input-bg) !important;
+  color: var(--fg);
+}
+
+:is(button, a)[tremor-id="tremor-raw"].dark\:bg-gray-950:not([role="checkbox"], [role="switch"]):hover {
+  background-color: var(--color-surface-hover) !important;
+}

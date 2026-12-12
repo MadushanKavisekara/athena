@@ -1,0 +1,21 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "athena-site",
+  "compatibility_date": "2026-12-01",
+  "main": "worker.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // /privacy serves privacy/index.html, without a trailing-slash redirect.
+    "html_handling": "drop-trailing-slash",
+    // The script runs first so www can redirect; everything else is a file.
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true },
+  // The live addresses. Cloudflare manages their DNS records.
+  "routes": [
+    { "pattern": "athenaco.site", "custom_domain": true },
+    { "pattern": "www.athenaco.site", "custom_domain": true }
+  ],
+  "workers_dev": false
+}

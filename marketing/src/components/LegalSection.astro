@@ -1,0 +1,14 @@
+---
+/** One section of a legal page, drawn as its own card. The id comes from the title, so sections can be linked to. */
+interface Props {
+  title: string
+}
+const { title } = Astro.props
+const id = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+---
+<section id={id} data-anim="up" class="card scroll-mt-[104px] p-6 md:p-8">
+  <h2 class="mb-4 text-[15px] font-medium text-fg">{title}</h2>
+  <div class="space-y-4 text-[14px] leading-relaxed text-muted [&_a]:text-soft [&_a]:underline [&_a]:decoration-dim [&_a]:underline-offset-4 hover:[&_a]:decoration-soft [&_li]:pl-1 [&_strong]:font-medium [&_strong]:text-soft [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+    <slot />
+  </div>
+</section>

@@ -1,0 +1,42 @@
+# Checks every pull request and every push to main: types, lint, both builds,
+# the secret check and every test suite. Tests use an in-process Postgres, so
+# no database or secrets are needed, and none are given to this workflow.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm --filter marketing build
+      - run: pnpm security:check
+      - name: Tests
+        run: |
+          for suite in provenance outcomes manual-entry automation dataforseo content-board table-import \
+            profile-photos accounts sidebar security performance posthog ai-search gsc-export bing-ai semrush audit; do
+            echo "::group::test:$suite"
+            pnpm test:$suite
+            echo "::endgroup::"
+          done

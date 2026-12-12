@@ -1,0 +1,187 @@
+---
+import "../styles/global.css"
+import Logo from "../components/Logo.astro"
+import { CONTACT_EMAIL, GET_STARTED_URL, GITHUB_URL, SIGN_IN_URL } from "../consts"
+
+interface Props {
+  title: string
+  description: string
+}
+const { title, description } = Astro.props
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
+const ogImage = Astro.site ? new URL("/og.png", Astro.site).href : null
+const nav = [
+  { href: "/#features", label: "Features" },
+  { href: "/#integrations", label: "Integrations" },
+  { href: "/#privacy", label: "Privacy" },
+  { href: "/#faq", label: "FAQ" },
+]
+const footerGroups = [
+  { title: "Product", links: nav },
+  {
+    title: "Company",
+    links: [
+      { href: GITHUB_URL, label: "Source code" },
+      ...(CONTACT_EMAIL ? [{ href: `mailto:${CONTACT_EMAIL}`, label: "Contact" }] : []),
+      { href: "/terms", label: "Terms" },
+      { href: "/privacy", label: "Privacy" },
+    ],
+  },
+]
+// Same cookie and rule as the app: follow the device unless the person picked.
+const themeScript = `(function(){try{var m=document.cookie.match(/(?:^|; )athena_theme=(\\w+)/);var t=m?m[1]:"system";var l=t==="light"||(t==="system"&&matchMedia("(prefers-color-scheme: light)").matches);var e=document.documentElement;e.classList.toggle("light",l);e.classList.toggle("dark",!l);e.style.colorScheme=l?"light":"dark"}catch(_){}})()`
+---
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={themeScript} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Athena" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical.href} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
+    <script is:inline>
+      // Turn on entrance motion before first paint. If the motion script never
+      // arrives, switch it off again so nothing stays hidden.
+      document.documentElement.classList.add("motion")
+      setTimeout(() => window.__motionReady || document.documentElement.classList.remove("motion"), 2500)
+    </script>
+  </head>
+  <body class="min-h-dvh">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 site-btn site-btn-secondary h-9 px-3 text-sm">Skip to content</a>
+    <!-- The menu floats as a dark pill at the top, in both themes. -->
+    <header data-anim="drop" style="--d:1s" class="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-3 sm:top-4">
+      <div class="nav-pill pointer-events-auto flex h-[46px] w-full max-w-[600px] items-center gap-1 pr-1.5 pl-4">
+        <Logo onDark mark size={20} />
+        <nav class="ml-2 hidden items-center md:flex" aria-label="Main">
+          {nav.map((item) => (
+            <a href={item.href} class="rounded-lg px-2.5 py-1.5 text-[13.5px] text-white/70 transition-colors hover:text-white">{item.label}</a>
+          ))}
+        </nav>
+        <div class="ml-auto flex items-center gap-1">
+          <button type="button" data-theme-toggle class="grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:text-white" aria-label="Switch between light and dark">
+            <svg viewBox="0 0 24 24" class="size-4 dark:hidden" fill="currentColor" aria-hidden="true"><path d="M10 7C10 10.866 13.134 14 17 14C18.9584 14 20.729 13.1957 21.9995 11.8995C22 11.933 22 11.9665 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C12.0335 2 12.067 2 12.1005 2.00049C10.8043 3.27098 10 5.04157 10 7ZM4 12C4 16.4183 7.58172 20 12 20C15.0583 20 17.7158 18.2839 19.062 15.7621C18.3945 15.9187 17.7035 16 17 16C12.0294 16 8 11.9706 8 7C8 6.29648 8.08133 5.60547 8.2379 4.938C5.71611 6.28423 4 8.9417 4 12Z" /></svg>
+            <svg viewBox="0 0 24 24" class="hidden size-4 dark:block" fill="currentColor" aria-hidden="true"><path d="M12 18C8.68629 18 6 15.3137 6 12C6 8.68629 8.68629 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16ZM11 1H13V4H11V1ZM11 20H13V23H11V20ZM3.51472 4.92893L4.92893 3.51472L7.05025 5.63604L5.63604 7.05025L3.51472 4.92893ZM16.9497 18.364L18.364 16.9497L20.4853 19.0711L19.0711 20.4853L16.9497 18.364ZM19.0711 3.51472L20.4853 4.92893L18.364 7.05025L16.9497 5.63604L19.0711 3.51472ZM5.63604 16.9497L7.05025 18.364L4.92893 20.4853L3.51472 19.0711L5.63604 16.9497ZM23 11V13H20V11H23ZM4 11V13H1V11H4Z" /></svg>
+          </button>
+          <a href={SIGN_IN_URL} class="rounded-lg px-2.5 py-1.5 text-[13.5px] text-white/70 transition-colors hover:text-white">Sign in</a>
+          <a href={GET_STARTED_URL} class="site-btn site-btn-primary h-[34px] px-3.5 text-[14px]">Start free</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main"><slot /></main>
+
+    <!-- As Shotbase's footer: the logo, one line and a link on the left, the
+         link groups on the right, a lot of open space, and the small print
+         at the bottom. -->
+    <footer class="site-dark">
+      <div class="mx-auto max-w-[1440px] px-6 pt-28 pb-12 sm:px-10 sm:pt-36 lg:px-[60px]">
+        <div class="grid gap-16 lg:grid-cols-[minmax(0,1fr)_520px]">
+          <div>
+            <Logo onDark size={22} />
+            <p class="mt-6 max-w-[330px] text-[14px] leading-[1.55] text-white/60">
+              One dashboard for Google, Bing and AI search. Free, open source and private to you.
+            </p>
+            <a href={GITHUB_URL} aria-label="Athena on GitHub" class="mt-12 inline-grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/8 hover:text-white">
+              <svg viewBox="0 0 24 24" class="size-[19px]" fill="currentColor" aria-hidden="true"><path d="M12.001 2C6.47598 2 2.00098 6.475 2.00098 12C2.00098 16.425 4.86348 20.1625 8.83848 21.4875C9.33848 21.575 9.52598 21.275 9.52598 21.0125C9.52598 20.775 9.51348 19.9875 9.51348 19.15C7.00098 19.6125 6.35098 18.5375 6.15098 17.975C6.03848 17.6875 5.55098 16.8 5.12598 16.5625C4.77598 16.375 4.27598 15.9125 5.11348 15.9C5.90098 15.8875 6.46348 16.625 6.65098 16.925C7.55098 18.4375 8.98848 18.0125 9.56348 17.75C9.65098 17.1 9.91348 16.6625 10.201 16.4125C7.97598 16.1625 5.65098 15.3 5.65098 11.475C5.65098 10.3875 6.03848 9.4875 6.67598 8.7875C6.57598 8.5375 6.22598 7.5125 6.77598 6.1375C6.77598 6.1375 7.61348 5.875 9.52598 7.1625C10.326 6.9375 11.176 6.825 12.026 6.825C12.876 6.825 13.726 6.9375 14.526 7.1625C16.4385 5.8625 17.276 6.1375 17.276 6.1375C17.826 7.5125 17.476 8.5375 17.376 8.7875C18.0135 9.4875 18.401 10.375 18.401 11.475C18.401 15.3125 16.0635 16.1625 13.8385 16.4125C14.201 16.725 14.5135 17.325 14.5135 18.2625C14.5135 19.6 14.501 20.675 14.501 21.0125C14.501 21.275 14.6885 21.5875 15.1885 21.4875C19.259 20.1133 21.9999 16.2963 22.001 12C22.001 6.475 17.526 2 12.001 2Z" /></svg>
+            </a>
+          </div>
+          <div class="grid grid-cols-2 gap-x-10 gap-y-14">
+            {footerGroups.map((group) => (
+              <div>
+                <p class="text-[16px] font-medium tracking-[-0.01em] text-white">{group.title}</p>
+                <ul class="mt-4 space-y-2.5">
+                  {group.links.map((l) => (
+                    <li><a href={l.href} class="text-[14px] text-white/60 transition-colors hover:text-white">{l.label}</a></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="mt-36 flex flex-wrap items-center justify-between gap-4 sm:mt-52">
+          <p class="text-[14px] text-white/60">© {new Date().getFullYear()} Athena. All rights reserved.</p>
+        <div class="inline-flex gap-0.5 rounded-full bg-white/6 p-1" role="radiogroup" aria-label="Theme">
+          {[
+            { id: "system", label: "Follow my device", icon: "M4 16H20V5H4V16ZM13 18V20H17V22H7V20H11V18H2.9918C2.44405 18 2 17.5511 2 16.9925V4.00748C2 3.45107 2.45531 3 2.9918 3H21.0082C21.556 3 22 3.44892 22 4.00748V16.9925C22 17.5489 21.5447 18 21.0082 18H13Z" },
+            { id: "light", label: "Light", icon: "M12 18C8.68629 18 6 15.3137 6 12C6 8.68629 8.68629 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16ZM11 1H13V4H11V1ZM11 20H13V23H11V20ZM3.51472 4.92893L4.92893 3.51472L7.05025 5.63604L5.63604 7.05025L3.51472 4.92893ZM16.9497 18.364L18.364 16.9497L20.4853 19.0711L19.0711 20.4853L16.9497 18.364ZM19.0711 3.51472L20.4853 4.92893L18.364 7.05025L16.9497 5.63604L19.0711 3.51472ZM5.63604 16.9497L7.05025 18.364L4.92893 20.4853L3.51472 19.0711L5.63604 16.9497ZM23 11V13H20V11H23ZM4 11V13H1V11H4Z" },
+            { id: "dark", label: "Dark", icon: "M10 7C10 10.866 13.134 14 17 14C18.9584 14 20.729 13.1957 21.9995 11.8995C22 11.933 22 11.9665 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C12.0335 2 12.067 2 12.1005 2.00049C10.8043 3.27098 10 5.04157 10 7ZM4 12C4 16.4183 7.58172 20 12 20C15.0583 20 17.7158 18.2839 19.062 15.7621C18.3945 15.9187 17.7035 16 17 16C12.0294 16 8 11.9706 8 7C8 6.29648 8.08133 5.60547 8.2379 4.938C5.71611 6.28423 4 8.9417 4 12Z" },
+          ].map((t) => (
+            <button type="button" role="radio" data-theme-choice={t.id} aria-checked="false" aria-label={t.label} title={t.label} class="grid size-7 place-items-center rounded-full text-white/45 transition-colors hover:text-white aria-checked:bg-white/12 aria-checked:text-white">
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true"><path d={t.icon} /></svg>
+            </button>
+          ))}
+        </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<script>
+  declare global {
+    interface Window { __motionReady?: boolean }
+  }
+  window.__motionReady = true
+
+  // Each [data-anim] element plays its entrance the first time it scrolls
+  // into view. Pieces inside the product windows do the same on their own.
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        entry.target.setAttribute("data-in", "")
+        observer.unobserve(entry.target)
+      }
+    },
+    { rootMargin: "0px 0px -8% 0px" },
+  )
+  for (const el of document.querySelectorAll("[data-anim]")) if (!el.closest(".demo-root")) observer.observe(el)
+
+  // Theme: the same cookie and classes as the app, so the product window and
+  // the page always agree. "system" follows the device as it changes.
+  type Choice = "system" | "light" | "dark"
+  const read = (): Choice => {
+    const m = document.cookie.match(/(?:^|; )athena_theme=(\w+)/)
+    return m?.[1] === "light" || m?.[1] === "dark" ? m[1] : "system"
+  }
+  const prefersLight = matchMedia("(prefers-color-scheme: light)")
+  const paint = (choice: Choice) => {
+    const light = choice === "light" || (choice === "system" && prefersLight.matches)
+    const root = document.documentElement
+    root.classList.toggle("light", light)
+    root.classList.toggle("dark", !light)
+    root.style.colorScheme = light ? "light" : "dark"
+    for (const b of document.querySelectorAll<HTMLElement>("[data-theme-choice]")) {
+      b.setAttribute("aria-checked", String(b.dataset.themeChoice === choice))
+    }
+  }
+  const choose = (choice: Choice) => {
+    document.cookie = `athena_theme=${choice}; path=/; max-age=31536000; samesite=lax`
+    paint(choice)
+    window.dispatchEvent(new CustomEvent("athena-theme", { detail: choice }))
+  }
+  paint(read())
+  prefersLight.addEventListener("change", () => paint(read()))
+  // The app's own theme menu, inside the product window, says when it changes.
+  addEventListener("athena-theme", () => paint(read()))
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+    choose(document.documentElement.classList.contains("light") ? "dark" : "light")
+  })
+  for (const b of document.querySelectorAll<HTMLElement>("[data-theme-choice]")) {
+    b.addEventListener("click", () => choose(b.dataset.themeChoice as Choice))
+  }
+</script>

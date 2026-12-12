@@ -1,0 +1,389 @@
+/*
+ * The website is drawn from the app's own stylesheet: the same colours,
+ * fonts, light and dark themes and card styles, so a change to the app's
+ * look reaches the site too. Only the website's own pieces are added here.
+ */
+@import "../../../src/styles.css";
+@source "../";
+
+@theme {
+  --font-display: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Buttons, exactly as the app draws them (src/components/Button.tsx and its
+   overrides in src/styles.css): 8px corners, 14px medium text, the blue with
+   a faint top highlight, and an outlined secondary. */
+@utility site-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 34px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 100ms ease-in-out, color 100ms ease-in-out;
+}
+
+@utility site-btn-primary {
+  background-color: var(--accent);
+  color: #fff;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 20%),
+    inset 0 1px 0 rgb(255 255 255 / 22%);
+  &:hover {
+    background-color: var(--accent-hover);
+  }
+}
+
+@utility site-btn-secondary {
+  background-color: var(--input-bg);
+  border-color: var(--line-strong);
+  color: var(--fg);
+  box-shadow: var(--button-shadow);
+  &:hover {
+    background-color: var(--surface-hover);
+  }
+}
+
+/* A small rounded label, as the app's tags. */
+@utility site-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+  background-color: var(--panel);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), var(--shadow);
+}
+
+/* Section headings share one scale. */
+@utility site-h2 {
+  font-size: clamp(2rem, 1.3rem + 2.4vw, 3rem);
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  font-weight: 500;
+  text-wrap: balance;
+  color: var(--fg);
+}
+
+/* The small label above a section title. */
+@utility site-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+  background: var(--surface);
+}
+
+/* The floating menu: a dark pill in both themes. */
+.nav-pill {
+  border-radius: 16px;
+  background: #141414;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 9%),
+    0 10px 30px -10px rgb(0 0 0 / 45%);
+}
+
+/*
+ * The hero and the app inside it are always dark, in both site themes: the
+ * section carries the app's dark theme, and the dark block runs down to the
+ * middle of the product window, where the page's own colour takes over.
+ */
+.hero {
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* The app's theme gives a few colours second names that are worked out once
+   for the whole page, so they keep the light values inside this dark part.
+   Work them out again here (and in menus the hero app opens). */
+.hero.dark,
+[data-demo-layer] {
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-panel: var(--panel);
+  --color-panel-hover: var(--panel-hover);
+  --color-blue-500: var(--accent);
+  --color-blue-600: var(--accent-hover);
+  --color-channel-organic: var(--accent);
+}
+.hero-photo { bottom: 300px; background: #0e0e0e; }
+@media (min-width: 640px) { .hero-photo { bottom: 370px; } }
+@media (min-width: 1024px) { .hero-photo { bottom: 410px; } }
+.hero .hero-title { color: var(--fg); }
+.hero .hero-text { color: var(--fg-3); }
+/* The announcement above the headline: a small "New" badge and a line of
+   text, no box around it. */
+.hero-announce {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg-2);
+  transition: color 120ms ease;
+}
+.hero-announce:hover { color: var(--fg); }
+.hero-announce-arrow { color: var(--muted); transition: translate 160ms ease, color 120ms ease; }
+.hero-announce:hover .hero-announce-arrow { color: var(--fg); translate: 2px 0; }
+.hero-announce-badge {
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #2557e8;
+}
+/* The second hero button: the app's plain secondary button. */
+.hero-btn-secondary {
+  color: var(--fg);
+  background: var(--input-bg);
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--button-shadow);
+}
+.hero-btn-secondary:hover { background: var(--surface-hover); }
+
+/* The small points under the button: an icon and words. */
+.hero-point {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg-3);
+}
+.hero-point svg { color: var(--muted); }
+.hero .product-window { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* Bands that stay dark in both themes: open source, the closing call, the footer. */
+.site-dark {
+  background: #0e0e0e;
+  color: #fff;
+  --site-line: rgb(255 255 255 / 9%);
+}
+
+@utility site-eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/*
+ * The browser window around the product. The app's frame fills the
+ * viewport in the app; here it fills the window instead.
+ */
+.product-window {
+  border-radius: 16px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+}
+.demo-root .h-dvh {
+  height: 100%;
+}
+/* Nothing scrolls inside the product pieces: the page scrolls past them,
+   and anything below the edge is simply cut off. */
+.demo-root,
+.demo-root * {
+  scrollbar-width: none !important;
+}
+.demo-root *::-webkit-scrollbar {
+  display: none !important;
+}
+.product-window .demo-root main,
+.product-window .demo-root aside > div {
+  overflow: hidden !important;
+}
+
+.demo-note {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100% - 2rem);
+  translate: -50% 0;
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+  font-size: 13px;
+  color: var(--fg-2);
+  background: var(--popover);
+  box-shadow: var(--popover-shadow);
+  animation: note-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes note-in {
+  from { opacity: 0; translate: -50% 8px; }
+  to { opacity: 1; translate: -50% 0; }
+}
+
+
+/*
+ * Motion, measured from shotbase.com. Things rise a few pixels and fade in
+ * over 0.8s on a soft spring; picture blocks grow from 90%; small details
+ * inside them (a cursor, a tooltip) land a beat later. Each element marked
+ * data-anim waits until it scrolls into view (data-in is then set); --d
+ * delays it. Only when scripts run and motion is welcome, so nothing is
+ * ever left hidden.
+ */
+:root {
+  --spring: linear(0, 0.079 5%, 0.236 10%, 0.403 15%, 0.551 20%, 0.671 25%, 0.764 30%, 0.833 35%, 0.883 40%, 0.919 45%, 0.944 50%, 0.974 60%, 0.988 70%, 0.995 80%, 0.998 90%, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .motion [data-anim] {
+    opacity: 0;
+    transition:
+      opacity var(--dur, 0.8s) var(--spring) var(--d, 0s),
+      translate var(--dur, 0.8s) var(--spring) var(--d, 0s),
+      scale var(--dur, 0.8s) var(--spring) var(--d, 0s),
+      rotate var(--dur, 0.8s) var(--spring) var(--d, 0s);
+  }
+  .motion [data-anim="up"] { translate: 0 10px; }
+  .motion [data-anim="up-sm"] { translate: 0 4px; }
+  .motion [data-anim="up-lg"] { translate: 0 20px; }
+  .motion [data-anim="up-xl"] { translate: 0 40px; }
+  .motion [data-anim="drop"] { translate: 0 -20px; --dur: 0.6s; }
+  .motion [data-anim="pop"] { scale: 0.9; }
+  .motion [data-anim="settle"] { scale: 1.2; }
+  .motion [data-anim="cursor"] { rotate: 16deg; scale: 0.8; translate: 74px 31px; }
+  .motion [data-anim="word"] { translate: 0 10px; --dur: 0.4s; display: inline-block; }
+  .motion [data-anim][data-in] {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+[data-anim="word"] { display: inline-block; }
+
+/*
+ * Picture blocks use the app's own container: the 16px "shell" with a
+ * hairline ring (src/styles.css), here with the feature's colour fading into
+ * the page. Pieces inside are the app's panels: a hairline edge, no drop
+ * shadow, exactly as the app draws them.
+ */
+.feature-visual {
+  position: relative;
+  height: 400px;
+  overflow: clip;
+  border-radius: 16px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tint) 12%, var(--surface)) 0%, var(--surface) 70%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+@media (min-width: 1024px) {
+  .feature-visual { height: 480px; }
+}
+.feature-shot {
+  position: absolute;
+  top: 32px;
+  left: 32px;
+  max-width: none;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+}
+@media (min-width: 1024px) {
+  .feature-shot { top: 44px; left: 44px; }
+}
+/* Cards fill the block, with the same space on every side. */
+.feature-shot-fit {
+  position: absolute;
+  inset: 28px;
+  display: grid;
+  align-content: center;
+}
+@media (min-width: 1024px) {
+  .feature-shot-fit { inset: 44px; }
+}
+/* Pieces that bring the app's own card need no frame of their own. */
+.feature-shot-bare { box-shadow: none; border-radius: 16px; overflow: visible; }
+
+
+/* Set-up: one window in the app's container style, with the three real
+   app pieces layered in it. The current one comes forward; the others sit
+   back. On phones only the current piece shows. */
+.setup-stage {
+  position: relative;
+  overflow: clip;
+  border-radius: 16px;
+  padding: 20px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 12%, var(--surface)) 0%, var(--surface) 72%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.setup-layer { display: none; }
+.setup-layer[data-on] { display: block; }
+@media (min-width: 768px) {
+  .setup-stage { height: 460px; padding: 0; }
+  .setup-layer {
+    display: block;
+    position: absolute;
+    left: var(--left);
+    top: var(--top);
+    width: var(--w);
+    scale: 0.96;
+    filter: saturate(0.5);
+    transition: scale 0.6s var(--spring), translate 0.6s var(--spring), filter 0.6s ease;
+  }
+  .setup-layer[data-on] { scale: 1; translate: 0 -4px; filter: none; }
+}
+.setup-cursor {
+  transition: left 0.8s var(--spring), top 0.8s var(--spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-layer, .setup-cursor { transition: none; }
+}
+
+/* FAQ questions, as Shotbase draws them. */
+.faq-item {
+  border-radius: 24px;
+  padding: 24px;
+  background: var(--surface);
+}
+
+/* FAQ answers open smoothly where the browser can animate to auto. */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.3s allow-discrete;
+  }
+  details[open]::details-content { height: auto; }
+}
+
+/*
+ * Short names for the app's colours, used by the website's own pages. They
+ * point at the theme variables, so they follow light and dark like the app.
+ */
+@theme inline {
+  --color-fg: var(--fg);
+  --color-soft: var(--fg-2);
+  --color-subtle: var(--fg-3);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-faint: var(--line-strong);
+  --color-line: var(--line);
+  --color-good: var(--good-text);
+  --color-bad: var(--bad-text);
+  --color-ink: var(--bg);
+  --color-accent: var(--accent);
+}
+

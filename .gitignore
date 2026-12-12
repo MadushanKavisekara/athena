@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output and caches
+dist/
+.wrangler/
+.astro/
+.tanstack/
+*.tsbuildinfo
+
+# Private settings
+.env*
+!.env.example
+.dev.vars*
+CLAUDE.local.md
+
+# The local demo's database, screenshots and other scratch files
+/.local/
+
+# macOS
+.DS_Store

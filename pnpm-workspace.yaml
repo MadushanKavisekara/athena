@@ -1,0 +1,19 @@
+# The dashboard app lives at the root; the public marketing site in marketing/.
+packages:
+  - marketing
+overrides:
+  qs: ^6.16.0
+  esbuild@<=0.24.2: ^0.25.12
+  brace-expansion@<2: ^1.1.21
+  brace-expansion@>=4 <5.0.12: ^5.0.12
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
+onlyBuiltDependencies:
+  - '@embedded-postgres/darwin-arm64'
+  - '@embedded-postgres/darwin-x64'
+  - '@embedded-postgres/linux-arm64'
+  - '@embedded-postgres/linux-x64'
+  - '@embedded-postgres/windows-x64'
+  - esbuild
+  - protobufjs

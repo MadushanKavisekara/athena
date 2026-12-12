@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in Athena doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Settings, Integrations\n2. Click Connect on ...\n3. ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you running Athena?
+      options:
+        - The hosted app (app.athenaco.site)
+        - My own copy
+        - Local development
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or error messages
+      description: Remove tokens, database URLs and anything private first.

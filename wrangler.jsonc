@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "athena",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "observability": { "enabled": true },
+  // The live address. Cloudflare manages its DNS record.
+  "routes": [{ "pattern": "app.athenaco.site", "custom_domain": true }],
+  "workers_dev": false,
+  // The Supabase database, reached through Cloudflare's connection pool.
+  // Local development connects straight to DIRECT_URL instead (scripts/dev.mjs).
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "d450165066f049eaae4b985ea290bea1" }],
+  "vars": {
+    // Cloudflare passes the visitor's address in this header.
+    "TRUSTED_PROXY_IP_HEADER": "cf-connecting-ip"
+  }
+}

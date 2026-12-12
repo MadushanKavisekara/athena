@@ -1,0 +1,47 @@
+
+import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
+import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+
+import { after } from "@/server/request"
+import { revalidatePath } from "@/server/request"
+import { eq } from "drizzle-orm"
+import { db } from "@/db"
+import { workspaces } from "@/db/schema"
+import { getIndexRunStatus, getRunningIndexRun } from "@/db/indexing"
+import { hasStoredGoogleCredential } from "@/lib/google/credentials"
+import { SAMPLE_SITE_MESSAGE } from "@/lib/security"
+import { prepareIndexCheck } from "@/lib/jobs/indexCheck"
+import type { ActionResult } from "./metrics"
+
+/** Starts a check in the background. The page follows its progress. */
+export async function startIndexCheck(workspaceId: string): Promise<ActionResult> {
+  const user = await requireUser()
+  await requireWorkspaceAccess(workspaceId)
+  await consumeRequestLimit("job:index", user.email, REQUEST_LIMITS.job)
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
+  if (!workspace) return { ok: false, error: "Workspace not found." }
+  if (workspace.isSample) return { ok: false, error: SAMPLE_SITE_MESSAGE }
+  if (!workspace.gscProperty || !(await hasStoredGoogleCredential(workspaceId))) {
+    return { ok: false, error: "Connect Google and choose a Search Console property first." }
+  }
+  if (await getRunningIndexRun(workspaceId)) {
+    return { ok: false, error: "A check is already running for this site." }
+  }
+
+  const { execute } = await prepareIndexCheck(workspace, false)
+  after(async () => {
+    await execute()
+    revalidatePath("/indexing")
+  })
+
+  revalidatePath("/indexing")
+  return { ok: true, message: "Check started." }
+}
+
+export async function getIndexProgress(runId: string) {
+  await requireUser()
+  const run = await getIndexRunStatus(runId)
+  if (!run) return null
+  await requireWorkspaceAccess(run.workspaceId)
+  return { status: run.status, checked: run.checked, total: run.total }
+}

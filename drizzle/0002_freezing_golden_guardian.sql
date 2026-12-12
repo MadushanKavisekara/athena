@@ -1,0 +1,1 @@
+ALTER TABLE "app_users" ADD COLUMN "picture" text;

@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "hidden_pages" jsonb DEFAULT '[]'::jsonb NOT NULL;

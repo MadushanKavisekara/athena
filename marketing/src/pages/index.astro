@@ -1,0 +1,268 @@
+---
+import Base from "../layouts/Base.astro"
+import BrandLogo from "../components/BrandLogo.astro"
+import ProductDemo from "../demo/ProductDemo"
+import Showcase from "../demo/Showcase"
+import Setup from "../demo/Setup"
+import { RiArrowDownLine, RiBankCardFill, RiDownload2Fill, RiEyeFill, RiGithubFill, RiLockFill } from "@remixicon/react"
+import { brands, type BrandId } from "../brands"
+import { CONTACT_EMAIL, GET_STARTED_URL, GITHUB_URL } from "../consts"
+
+
+const sources: { id: BrandId; how: string; text: string }[] = [
+  { id: "searchConsole", how: "Connects with Google", text: "Clicks, impressions, CTR, position, queries, pages and indexing." },
+  { id: "analytics", how: "Connects with Google", text: "Sessions, engagement and conversions, including visits from AI." },
+  { id: "posthog", how: "Connects with a key", text: "Visits from search and from AI assistants, if you use PostHog." },
+  { id: "bing", how: "Connects with a key", text: "Bing search performance and Bing's own AI citation counts." },
+  { id: "dataforseo", how: "Connects with your account", text: "Keyword, competitor and backlink research, plus weekly AI citation checks and AI Overview tracking, priced before each run." },
+  { id: "semrush", how: "File import", text: "Rankings, competitors and keyword share from your Semrush exports." },
+  { id: "ahrefs", how: "File import", text: "Backlinks, domain rating and rankings from your Ahrefs exports." },
+]
+const assistants: BrandId[] = ["chatgpt", "perplexity", "gemini", "claude", "copilot", "grok"]
+
+const principles = [
+  { icon: RiLockFill, title: "Private by default", text: "Each website is its own workspace. Only you can open it." },
+  { icon: RiEyeFill, title: "Read-only access", text: "Athena reads your Google reports. It can't change a thing." },
+  { icon: RiDownload2Fill, title: "No lock-in", text: "Download any table, or run your own copy any time." },
+  { icon: RiGithubFill, title: "Built in the open", text: "The code is public on GitHub. Ideas and fixes are welcome." },
+]
+
+/** The Athena bolt, as in the logo. */
+const bolt = "M332 0 L344 2 L354 10 L358 16 L358 26 L288 272 L418 274 L428 282 L430 286 L430 298 L426 310 L422 316 L410 326 L112 538 L104 542 L86 542 L78 536 L74 528 L74 516 L90 462 L130 318 L254 272 L16 272 L8 268 L2 258 L0 246 L4 234 L16 222 L52 196 L316 8Z"
+
+const headline = "One dashboard for Google, Bing and AI search."
+const heroPoints = [
+  { icon: RiGithubFill, label: "Free and open source" },
+  { icon: RiBankCardFill, label: "No card needed" },
+]
+
+/**
+ * The photo behind the hero: violet dusk over a ridge, from Unsplash (free to
+ * use). The sky is pale, so the words on it are dark (`tone`). It runs taller
+ * than its frame so the ridge sits below the words, behind the product.
+ */
+
+const faqs = [
+  {
+    q: "Is Athena really free?",
+    a: "Yes. Create an account with Google and use everything, with no card and no trial period. The only paid part is optional: DataForSEO research and AI checks are billed by DataForSEO to your own account, usually cents at a time, and Athena shows the most each one can cost before it runs.",
+  },
+  {
+    q: "How does Athena know if ChatGPT recommends me?",
+    a: "Add the questions your customers ask. Athena asks ChatGPT, Claude, Gemini and Perplexity each one through DataForSEO, with web search on, and records whether your site was among the sources and who was cited instead. You can read every answer, and switch on a weekly check. It also shows whether Google's AI Overviews cite you for your target keywords.",
+  },
+  {
+    q: "What does open source mean here?",
+    a: "The code that runs Athena is public on GitHub. You can read exactly what it does with your data, suggest changes, or run your own copy on your own servers.",
+  },
+  {
+    q: "What does Athena connect to?",
+    a: "Google Search Console, Google Analytics 4, PostHog, Bing Webmaster Tools and DataForSEO connect directly. Semrush and Ahrefs come in as file uploads. Visits from ChatGPT, Perplexity, Gemini, Claude, Copilot and Grok are picked up from your Google Analytics or PostHog data.",
+  },
+  {
+    q: "Can Athena change anything on my site or Google account?",
+    a: "No. Athena asks Google for read-only access. It can read your Search Console and Analytics reports, but it can't change your sites, settings or properties.",
+  },
+  {
+    q: "How often do the numbers update?",
+    a: "Every morning. The first update brings in up to 16 months of history, so you can compare against last year straight away.",
+  },
+  {
+    q: "What happens if I correct a number by hand?",
+    a: "It stays. A number you fix by hand is never overwritten by the next update. It's marked as changed by hand until you clear it.",
+  },
+  {
+    q: "Who can see my data?",
+    a: "Only you. Each website gets its own workspace, private to your account. You can share a read-only link with anyone you choose.",
+  },
+]
+
+const faqSchema = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+})
+
+---
+<Base
+  title="Athena · One dashboard for Google, Bing and AI search"
+  description="Search Console, Google Analytics, Bing and AI search in one dashboard: see visits from AI assistants, whether ChatGPT and Google's AI Overviews cite you, keyword targets and weekly site audits. Free to use."
+>
+  <script type="application/ld+json" slot="head" set:html={faqSchema} />
+
+  <!-- Hero -->
+  <section id="product" class="hero dark relative isolate scroll-mt-24">
+    <div class="hero-photo absolute inset-x-0 top-0 -z-10" aria-hidden="true"></div>
+    <div class="mx-auto max-w-[900px] px-4 pt-32 text-center sm:px-6 sm:pt-40">
+      <a data-anim="up" href={GET_STARTED_URL} class="hero-announce group">
+        <span class="hero-announce-badge">New</span>
+        Athena is now open to everyone
+        <svg class="hero-announce-arrow -ml-0.5 size-4 -translate-y-px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 10H5.25a2.5 2.5 0 0 1 0-5H7M10.5 7.5 13 10l-2.5 2.5" /></svg>
+      </a>
+      <h1 class="hero-title mx-auto mt-6 max-w-[760px] text-[38px] leading-[1.1] font-medium tracking-[-0.025em] text-balance sm:text-[48px] lg:text-[56px]" aria-label={headline}>
+        {headline.split(" ").map((word, i) => (
+          <><span data-anim="word" style={`--d:${(0.1 + i * 0.07).toFixed(2)}s`} aria-hidden="true">{word}</span>{" "}</>
+        ))}
+      </h1>
+      <p data-anim="up-lg" style="--d:0.6s" class="hero-text mx-auto mt-5 max-w-[440px] text-[16px] leading-[1.55] text-balance">
+        Clicks, rankings and AI visits, plus the work that moves them. Free to use.
+      </p>
+      <div data-anim="up" style="--d:0.8s" class="mt-8 flex flex-wrap justify-center gap-2.5">
+        <a href={GET_STARTED_URL} class="site-btn site-btn-primary h-9 px-3.5 text-[14px]">Start free with Google</a>
+        <a href="/#features" class="site-btn hero-btn-secondary h-9 px-3.5 text-[14px]">
+          See how it works
+          <RiArrowDownLine className="size-4" aria-hidden="true" />
+        </a>
+      </div>
+      <ul class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+        {heroPoints.map((point, i) => (
+          <li data-anim="up-sm" style={`--d:${(0.9 + i * 0.1).toFixed(1)}s`} class="hero-point">
+            <point.icon className="size-4 shrink-0" aria-hidden="true" />
+            {point.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div data-anim="up-xl" style="--d:1s" class="mx-auto mt-16 max-w-[1320px] px-3 sm:mt-20 sm:px-6">
+      <div class="product-window h-[560px] sm:h-[660px] lg:h-[740px]">
+        <ProductDemo client:load getStartedUrl={GET_STARTED_URL} />
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="mx-auto mt-36 max-w-[1180px] scroll-mt-[104px] px-4 sm:mt-44 sm:px-6">
+    <div class="mx-auto mb-16 max-w-[640px] text-center sm:mb-24">
+      <p data-anim="up" class="site-tag">Features</p>
+      <h2 data-anim="up" style="--d:0.06s" class="site-h2 mt-5">From the numbers to the fix, in one place.</h2>
+      <p data-anim="up" style="--d:0.12s" class="mx-auto mt-4 max-w-[480px] text-[16px] leading-[1.55] text-(--fg-3)">
+        Most SEO work is spread across five tools and a spreadsheet. Athena puts it on one screen per site.
+      </p>
+    </div>
+    <Showcase client:visible />
+  </section>
+
+  <!-- How it works -->
+  <section class="mx-auto mt-36 max-w-[1180px] px-4 sm:mt-44 sm:px-6" aria-labelledby="how">
+    <div class="mx-auto max-w-[640px] text-center">
+      <p data-anim="up" class="site-tag">Setup</p>
+      <h2 id="how" data-anim="up" style="--d:0.06s" class="site-h2 mt-5">Up and running in two minutes.</h2>
+      <p data-anim="up" style="--d:0.12s" class="mx-auto mt-4 max-w-[460px] text-[16px] leading-[1.55] text-(--fg-3)">
+        No install, no tracking code. Athena reads the data Google and Bing already have about your site.
+      </p>
+    </div>
+    <div class="mt-16">
+      <Setup client:visible />
+    </div>
+  </section>
+
+  <!-- Integrations -->
+  <section id="integrations" class="mx-auto mt-36 max-w-[1180px] scroll-mt-[104px] px-4 sm:mt-44 sm:px-6">
+    <div class="mx-auto max-w-[640px] text-center">
+      <p data-anim="up" class="site-tag">Integrations</p>
+      <h2 data-anim="up" style="--d:0.06s" class="site-h2 mt-5">Plugs into what you already use.</h2>
+      <p data-anim="up" style="--d:0.12s" class="mx-auto mt-4 max-w-[460px] text-[16px] leading-[1.55] text-(--fg-3)">
+        Google and Bing connect in a click. Semrush and Ahrefs come in as files. AI assistants show up on their own.
+      </p>
+    </div>
+    <ul data-anim="up" style="--d:0.16s" class="mt-16 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      {sources.map((item) => (
+        <li class="flex gap-4">
+          <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-(--surface)">
+            <BrandLogo id={item.id} class="size-7 text-(--fg)" decorative />
+          </span>
+          <div>
+            <p class="flex flex-wrap items-baseline gap-x-2 text-[16px] font-medium text-(--fg)">
+              {brands[item.id].name}
+            </p>
+            <p class="mt-0.5 text-[12.5px] text-(--muted)">{item.how}</p>
+            <p class="mt-2 text-[14.5px] leading-[1.55] text-(--fg-3)">{item.text}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <div data-anim="up" class="mt-16 flex flex-col items-center gap-5 border-t border-(--line) pt-12">
+      <p class="text-[14px] text-(--muted)">AI assistants we track, picked up from your Analytics</p>
+      <ul class="flex flex-wrap justify-center gap-x-8 gap-y-4">
+        {assistants.map((id) => (
+          <li class="flex items-center gap-2 text-[15px] font-medium text-(--fg-2)">
+            <BrandLogo id={id} class="size-[22px] text-(--fg)" decorative />
+            {brands[id].name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- Privacy: a dark band in both themes -->
+  <section id="privacy" class="site-dark relative mt-36 scroll-mt-0 overflow-hidden sm:mt-44">
+    <div class="relative mx-auto max-w-[1180px] px-4 py-24 text-center sm:px-6 sm:py-32">
+      <p data-anim="up" class="site-tag bg-white/8! text-white!">Privacy</p>
+      <h2 data-anim="up" style="--d:0.06s" class="site-h2 mt-5 text-white!">Your data stays yours.</h2>
+      <p data-anim="up" style="--d:0.12s" class="mx-auto mt-4 max-w-[500px] text-[16px] leading-[1.55] text-balance text-white/60">
+        Athena only reads your reports, keeps each website private to you, and deletes everything when you ask.
+        Don't take our word for it: <a href={GITHUB_URL} class="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">read the code</a>.
+      </p>
+
+      <!-- Space for an illustration. -->
+
+      <ul class="mx-auto mt-16 grid max-w-[920px] gap-4 text-left sm:grid-cols-2">
+        {principles.map((item, i) => (
+          <li data-anim="up" style={`--d:${0.1 + i * 0.06}s`} class="rounded-2xl bg-white/[0.04] p-8 ring-1 ring-white/[0.08] sm:p-9">
+            <span class="grid size-12 place-items-center rounded-xl bg-white/[0.07] text-white ring-1 ring-white/10">
+              <item.icon className="size-6" aria-hidden="true" />
+            </span>
+            <p class="mt-7 text-[19px] font-medium tracking-[-0.015em] text-white">{item.title}</p>
+            <p class="mt-2 max-w-[340px] text-[15.5px] leading-[1.6] text-white/55">{item.text}</p>
+          </li>
+        ))}
+      </ul>
+
+      <div data-anim="up" class="mt-14 flex flex-wrap justify-center gap-2.5">
+        <a href={GET_STARTED_URL} class="site-btn site-btn-primary h-9 px-3.5 text-[14px]">Start free with Google</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ, laid out as Shotbase's: a title on the left, each question in
+       its own soft box on the right, opening in place. -->
+  <section id="faq" class="mx-auto mt-36 max-w-[1180px] scroll-mt-[104px] px-4 sm:mt-44 sm:px-6">
+    <div class="grid gap-10 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-16">
+      <div>
+        <h2 data-anim="up" class="text-[18px] leading-[1.2] font-medium text-(--fg)">Frequently asked questions</h2>
+        <p data-anim="up" style="--d:0.05s" class="mt-2 max-w-[340px] text-[16px] leading-6 tracking-[-0.3px] text-(--fg-3)">
+          Quick answers about price, privacy, set-up and more.{CONTACT_EMAIL && <> Anything else? <a href={`mailto:${CONTACT_EMAIL}`} class="text-(--fg) underline decoration-(--line-strong) underline-offset-4 hover:decoration-(--fg)">Email us</a>.</>}
+        </p>
+      </div>
+      <div class="space-y-2.5">
+        {faqs.map((f, i) => (
+          <details data-anim="up" style={`--d:${(0.05 + i * 0.04).toFixed(2)}s`} class="faq-item group" open={i === 0}>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-6 text-[18px] leading-[1.2] font-medium text-(--fg) [&::-webkit-details-marker]:hidden">
+              {f.q}
+              <svg viewBox="0 0 24 24" class="size-5 shrink-0 text-(--muted) transition-transform duration-300 group-open:rotate-180" fill="currentColor" aria-hidden="true"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z" /></svg>
+            </summary>
+            <p class="pt-3 pr-8 text-[16px] leading-6 tracking-[-0.3px] text-(--fg-2)">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing call, dark, running into the footer -->
+  <section class="site-dark mt-36 overflow-hidden sm:mt-44">
+    <div class="mx-auto max-w-[760px] px-4 pt-28 text-center sm:px-6">
+      <svg data-anim="settle" viewBox="0 0 431 545" class="mx-auto h-10 w-auto text-[#4d7cff]" aria-hidden="true"><path fill="currentColor" d={bolt} /></svg>
+      <h2 data-anim="up" style="--d:0.1s" class="site-h2 mt-8 text-white!">Your search data is waiting.</h2>
+      <p data-anim="up" style="--d:0.2s" class="mx-auto mt-4 max-w-[440px] text-[16px] leading-[1.55] text-balance text-white/60">Sign in with Google and see your first chart in two minutes.</p>
+      <div data-anim="up" style="--d:0.3s" class="mt-8 flex justify-center">
+        <a href={GET_STARTED_URL} class="site-btn site-btn-primary h-9 px-3.5 text-[14px]">Start free with Google</a>
+      </div>
+    </div>
+    <div data-anim="up-xl" style="--d:0.3s" class="mx-auto mt-20 h-[260px] max-w-[1120px] px-4 sm:h-[420px] sm:px-6 lg:h-[520px]">
+      <div class="h-full overflow-hidden rounded-t-[10px] ring-1 ring-white/10">
+        <img src="/app/overview-dark.jpg" alt="The Athena Overview: clicks, impressions, CTR, position and AI sessions for a sample site" width="2880" height="1800" loading="lazy" class="w-full" />
+      </div>
+    </div>
+  </section>
+</Base>

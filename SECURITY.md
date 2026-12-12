@@ -1,0 +1,61 @@
+# Security
+
+## Reporting a vulnerability
+
+Please report security problems privately, not in a public issue. Use GitHub's
+**Report a vulnerability** button on this repository's Security tab (private
+vulnerability reporting). Include the steps to reproduce it and the version or
+commit affected. Use synthetic data, and leave out real tokens, database URLs,
+profile data and anything from a real installation.
+
+You should hear back within a week. Fixes are released as normal commits, with
+a note in the release once an installation can update safely.
+
+## How Athena protects data
+
+Everyone signs in with Google. Each person owns their workspaces, and every
+page, save and API route checks that ownership on the server. With sign-up
+closed, a waitlist request does not grant sign-in: the installation owner
+approves or revokes people in Settings, People and sign-up. Each user can create, connect, edit and delete their own workspaces.
+Workspace lists, URL lookups, actions and imports check the signed-in owner.
+Operator privileges manage access only and do not bypass workspace ownership.
+Google tokens belong to workspaces. Bing keys and shared presentation settings
+belong to users. Reapproval restores access to retained workspaces.
+
+Pages, actions and sensitive API endpoints verify access on the server. Account
+removal is checked against the database. Connection summaries omit credential
+columns. Provider tokens are encrypted with AES-256-GCM and stay server-side.
+Sign-in state expires and Google connections are bound to the initiating user.
+Google identity tokens must contain a verified email. Athena has no local login
+passwords. Browser sessions stay in HttpOnly cookies, never local storage.
+
+`APP_URL` pins the installation's origin for OAuth and requests carrying
+cookies. Browser POST endpoints check Origin. Audits and sitemap/indexing fetches
+reject private and reserved addresses, pin validated DNS results for each
+connection, recheck redirects and bound response sizes. Local performance
+checks are disabled by default. Opt-in checks proxy browser requests through
+the same public-address checks and block
+service workers and WebSockets. Operators should also restrict network egress
+to public destinations at the hosting layer.
+
+The Supabase Data API is closed with RLS and no public policies. The app's
+database-owner connection bypasses RLS, so it must remain private. These
+policies are not a replacement for application authorization.
+
+Atomic, RLS-protected request counters apply limits across workers. Production
+requires private sign-in/encryption configuration, uses per-request script
+nonces, disables browser source maps and avoids raw exception details. Uploaded
+avatars are decoded with pixel limits and re-encoded without metadata.
+
+Run `pnpm audit` for known dependency advisories.
+
+## Checks for contributors
+
+Never commit `.env.local`, `.dev.vars` or database files; `.gitignore` covers
+them, and `pnpm security:check` looks for credentials in tracked files. Its
+pattern checks are a guardrail, not a complete secret audit.
+
+Run `pnpm typecheck && pnpm lint && pnpm build && pnpm test:provenance` and
+`pnpm test:security` and `pnpm security:check` after security changes. Database tests use only in-process
+Postgres and never connect to Supabase. Test a hosted copy's HTTPS, environment
+separation, provider permissions and backups before giving access.

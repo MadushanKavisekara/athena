@@ -1,0 +1,26 @@
+{
+  "name": "marketing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../scripts/generate-actions.mjs && astro dev --port 4321",
+    "build": "node ../scripts/generate-actions.mjs && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "deploy": "pnpm build && wrangler deploy -c wrangler.jsonc"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.10",
+    "@astrojs/sitemap": "^3.7.4",
+    "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-router": "1.171.0",
+    "astro": "^7.3.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "typescript": "^5.9.3"
+  }
+}

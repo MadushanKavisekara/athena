@@ -1,0 +1,48 @@
+---
+import Legal from "../layouts/Legal.astro"
+import LegalSection from "../components/LegalSection.astro"
+import { CONTACT_EMAIL, OPERATOR_NAME } from "../consts"
+---
+<Legal title="Terms of service" updated="8 October 2026" description="The terms for using Athena, a private SEO dashboard.">
+  <p slot="intro">
+    Athena is an SEO dashboard operated by {OPERATOR_NAME}. By signing in you agree to these
+    terms. If you don't agree, please don't use Athena.
+  </p>
+
+  <LegalSection title="Who can use Athena">
+    <ul>
+      <li>Athena is new and still changing. You sign in with your own Google account. We may limit or pause new sign-ups at any time.</li>
+      <li>Only connect websites you own or are allowed to manage.</li>
+      <li>Don't share your access, or try to reach data or parts of the service you weren't given.</li>
+    </ul>
+  </LegalSection>
+
+  <LegalSection title="Your content">
+    <p>
+      You keep ownership of everything you add to Athena and of your sites' data. You let us store and process it only to
+      run the service for you, as described in the <a href="/privacy">privacy policy</a>.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Availability and accuracy">
+    <p>
+      Athena is provided as is. Figures come from Google, Bing and the files you upload, and can be delayed, sampled or
+      incomplete. Check anything important at the source before acting on it. We may change or pause features, and we
+      are not liable for losses that come from using or being unable to use Athena, to the extent the law allows.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Ending access">
+    <p>
+      You can stop using Athena at any time and ask for your data to be deleted. We may remove access that breaks these
+      terms or puts the service or other users at risk.
+    </p>
+  </LegalSection>
+
+  <LegalSection title="Changes and contact">
+    <p>
+      If these terms change, we will update the date at the top of this page. Questions:{" "}
+      {CONTACT_EMAIL ? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> : "contact the operator of your installation"}.
+    </p>
+  </LegalSection>
+</Legal>
