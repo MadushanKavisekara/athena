@@ -1,5 +1,5 @@
 import "@tanstack/react-start/server-only"
-import { and, desc, eq, gte, sql } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { subDays } from "date-fns"
 import { db, inList } from "./index"
 import {
@@ -7,11 +7,11 @@ import {
   competitorKeywords,
   competitorSnapshots,
   competitors,
-  gscQueryDaily,
   keywordRankings,
   keywords,
 } from "./schema"
-import { toISO } from "@/lib/dates"
+import { fromISO, toISO } from "@/lib/dates"
+import { googleRows } from "@/lib/searchDetail"
 
 /** Positions past this are "not ranking" for comparison purposes. */
 const RANKING_LIMIT = 100
@@ -164,27 +164,14 @@ export async function getKeywordComparison(workspaceId: string, cards: Competito
 
   // Search Console fills in what your own files don't cover.
   const missing = [...rows.entries()].filter(([, r]) => !r.you).map(([k]) => k)
-  const since = toISO(subDays(new Date(), 28))
-  for (let i = 0; i < missing.length; i += 500) {
-    const chunk = missing.slice(i, i + 500)
-    const found = await db
-      .select({
-        query: sql<string>`lower(${gscQueryDaily.query})`,
-        impressions: sql<number>`sum(${gscQueryDaily.impressions})`,
-        weighted: sql<number>`sum(${gscQueryDaily.position} * ${gscQueryDaily.impressions})`,
-        date: sql<string>`max(${gscQueryDaily.date})`,
-      })
-      .from(gscQueryDaily)
-      .where(and(
-        eq(gscQueryDaily.workspaceId, workspaceId),
-        gte(gscQueryDaily.date, since),
-        inList(sql`lower(${gscQueryDaily.query})`, chunk),
-      ))
-      .groupBy(sql`lower(${gscQueryDaily.query})`)
-    for (const f of found) {
-      const row = rows.get(f.query)
-      if (!row || !f.impressions) continue
-      row.you = { position: Number(f.weighted) / Number(f.impressions), source: "gsc", date: f.date }
+  if (missing.length) {
+    const to = toISO(subDays(new Date(), 3))
+    const range = { from: toISO(subDays(fromISO(to), 28)), to }
+    const searches = await googleRows(workspaceId, "query", range, 25_000)
+    for (const f of searches) {
+      const row = rows.get(f.key.toLowerCase())
+      if (!row || row.you || !f.impressions) continue
+      row.you = { position: f.position, source: "gsc", date: range.to }
     }
   }
 

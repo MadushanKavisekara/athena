@@ -7,9 +7,10 @@
 import { eq } from "drizzle-orm"
 import { db } from "../src/db"
 import { prepareTestDb } from "./test-db"
+import { setSearchConsoleStandIn } from "../src/lib/searchDetail"
+import { fakeSearchConsole } from "../src/lib/searchStandIn"
 import {
   contentItems,
-  gscQueryDaily,
   keywordRankings,
   keywords,
   workspaces,
@@ -34,7 +35,6 @@ async function clean() {
   for (const k of kws) await db.delete(keywordRankings).where(eq(keywordRankings.keywordId, k.id))
   await db.delete(contentItems).where(eq(contentItems.workspaceId, WS))
   await db.delete(keywords).where(eq(keywords.workspaceId, WS))
-  await db.delete(gscQueryDaily).where(eq(gscQueryDaily.workspaceId, WS))
   await db.delete(workspaces).where(eq(workspaces.id, WS))
 }
 
@@ -104,11 +104,13 @@ async function main() {
   )
 
   // Target list: furthest stage wins, Google data matched ignoring case
-  await db.insert(gscQueryDaily).values([
-    { workspaceId: WS, date: "2026-09-10", query: "DESIGN SUBSCRIPTION", clicks: 2, impressions: 100, ctr: 0.02, position: 10 },
-    { workspaceId: WS, date: "2026-09-11", query: "design subscription", clicks: 1, impressions: 300, ctr: 0.01, position: 14 },
-    { workspaceId: WS, date: "2026-07-01", query: "design subscription", clicks: 50, impressions: 900, ctr: 0.05, position: 1 },
-  ])
+  // Search Console's answer, instead of asking Google. The last row is too old to count.
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)
+  setSearchConsoleStandIn(() => fakeSearchConsole([
+    { date: daysAgo(10), query: "DESIGN SUBSCRIPTION", clicks: 2, impressions: 100, position: 10 },
+    { date: daysAgo(9), query: "design subscription", clicks: 1, impressions: 300, position: 14 },
+    { date: daysAgo(70), query: "design subscription", clicks: 50, impressions: 900, position: 1 },
+  ]))
   const targets = await getTargetKeywords(WS)
   const ds = targets.find((t) => t.id === first)
   check("shows the furthest-along blog for a keyword", ds?.content?.status === "published" && ds.contentCount === 2)

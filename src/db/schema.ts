@@ -182,77 +182,10 @@ export const metricDaily = sqliteTable(
   ],
 )
 
-/** High-cardinality GSC breakdowns, kept out of metricDaily on purpose. */
-export const gscQueryDaily = sqliteTable(
-  "gsc_query_daily",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    workspaceId: text("workspace_id").notNull(),
-    date: text("date").notNull(),
-    query: text("query").notNull(),
-    country: text("country").notNull().default("all"),
-    device: text("device").notNull().default("all"),
-    clicks: real("clicks").notNull().default(0),
-    impressions: real("impressions").notNull().default(0),
-    ctr: real("ctr").notNull().default(0),
-    position: real("position").notNull().default(0),
-    source: text("source").notNull().default("gsc"),
-  },
-  (t) => [
-    uniqueIndex("gsc_query_key").on(
-      t.workspaceId,
-      t.date,
-      t.query,
-      t.country,
-      t.device,
-    ),
-    index("gsc_query_date").on(t.workspaceId, t.date),
-  ],
-)
-
-export const gscPageDaily = sqliteTable(
-  "gsc_page_daily",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    workspaceId: text("workspace_id").notNull(),
-    date: text("date").notNull(),
-    page: text("page").notNull(),
-    clicks: real("clicks").notNull().default(0),
-    impressions: real("impressions").notNull().default(0),
-    ctr: real("ctr").notNull().default(0),
-    position: real("position").notNull().default(0),
-    source: text("source").notNull().default("gsc"),
-  },
-  (t) => [
-    uniqueIndex("gsc_page_key").on(t.workspaceId, t.date, t.page),
-    index("gsc_page_date").on(t.workspaceId, t.date),
-  ],
-)
-
 /**
  * Bing search breakdowns. Bing reports queries and pages by week, not by day,
  * so `date` is the week Bing assigned the row to.
  */
-export const bingSearchStats = sqliteTable(
-  "bing_search_stats",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    workspaceId: text("workspace_id").notNull(),
-    /** query | page */
-    dimension: text("dimension").notNull(),
-    key: text("key").notNull(),
-    date: text("date").notNull(),
-    clicks: real("clicks").notNull().default(0),
-    impressions: real("impressions").notNull().default(0),
-    /** Bing's average impression position for the week. */
-    position: real("position").notNull().default(0),
-  },
-  (t) => [
-    uniqueIndex("bing_search_key").on(t.workspaceId, t.dimension, t.date, t.key),
-    index("bing_search_date").on(t.workspaceId, t.dimension, t.date),
-  ],
-)
-
 /**
  * AI / LLM referral traffic, split by assistant. We classify referrer
  * hostnames ourselves using the editable list in Settings.

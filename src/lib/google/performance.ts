@@ -36,10 +36,9 @@ import {
   aggregate,
   getMatrix,
   sourcesFor,
-  getDimensionWithChange,
   type Matrix,
 } from "@/db/queries"
-import { getBingDimensionWithChange } from "@/db/bing"
+import { getBingDimensionWithChange, getDimensionWithChange } from "@/lib/searchDetail"
 import { combineEngines, mergeEngineRows } from "@/lib/searchEngines"
 import {
   consumeRequestLimit,

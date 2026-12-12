@@ -17,8 +17,8 @@ import {
   getAnnotations,
   getBacklinkSeries,
   getAiBreakdown,
-  getDimensionWithChange,
 } from "@/db/queries"
+import { getDimensionWithChange } from "@/lib/searchDetail"
 import { getContentItems, getPublishedCount } from "@/db/outcomes"
 
 /** What a website with no numbers at all needs next, or null once it has some. */

@@ -1,15 +1,8 @@
 import { searchconsole } from "@/lib/google/api"
 import { upsertFacts, type Fact } from "@/db/facts"
-import {
-  replaceGscPages,
-  replaceGscQueries,
-  type GscPageInput,
-  type GscQueryInput,
-} from "@/db/googleDetails"
 import { fillRankingsFromSearchConsole } from "@/db/keywordPositions"
 import { rangeDays, type DateRange } from "@/lib/dates"
 import { authorizedGoogleClient, persistClientTokens } from "@/lib/google/oauth"
-import { splitRange } from "./ranges"
 
 const PAGE_SIZE = 25_000
 
@@ -46,51 +39,14 @@ export async function syncSearchConsole(input: {
   }
   const factResult = await upsertFacts(facts)
 
-  let detailRows = 0
-  for (const chunk of splitRange(input.range, 7)) {
-    const [queries, pages] = await Promise.all([
-      queryAll(client, input.property, chunk, ["date", "query"]),
-      queryAll(client, input.property, chunk, ["date", "page"]),
-    ])
-    const queryRows: GscQueryInput[] = queries.flatMap((row) => {
-      const [date, query] = row.keys ?? []
-      if (!date || !query) return []
-      return [{
-        workspaceId: input.workspaceId,
-        date,
-        query,
-        country: "all",
-        device: "all",
-        clicks: Number(row.clicks ?? 0),
-        impressions: Number(row.impressions ?? 0),
-        ctr: Number(row.ctr ?? 0),
-        position: Number(row.position ?? 0),
-        source: "gsc",
-      }]
-    })
-    const pageRows: GscPageInput[] = pages.flatMap((row) => {
-      const [date, page] = row.keys ?? []
-      if (!date || !page) return []
-      return [{
-        workspaceId: input.workspaceId,
-        date,
-        page,
-        clicks: Number(row.clicks ?? 0),
-        impressions: Number(row.impressions ?? 0),
-        ctr: Number(row.ctr ?? 0),
-        position: Number(row.position ?? 0),
-        source: "gsc",
-      }]
-    })
-    await replaceGscQueries(input.workspaceId, chunk.from, chunk.to, queryRows)
-    await fillRankingsFromSearchConsole(input.workspaceId, chunk)
-    await replaceGscPages(input.workspaceId, chunk.from, chunk.to, pageRows)
-    detailRows += queryRows.length + pageRows.length
-  }
+  // Search terms and pages aren't kept (pages fetch them from Google when
+  // needed); only the tracked keywords' positions are.
+  await persistClientTokens(input.workspaceId, auth)
+  await fillRankingsFromSearchConsole(input.workspaceId, input.range)
 
   await persistClientTokens(input.workspaceId, auth)
   return {
-    written: factResult.written + detailRows,
+    written: factResult.written,
     skipped: factResult.skipped,
   }
 }

@@ -1,8 +1,9 @@
 import { searchconsole } from "@/lib/google/api"
-import { and, desc, eq, gte, sql } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { subDays } from "date-fns"
 import { db } from "@/db"
-import { gscPageDaily, indexPages, type IndexSitemap, type Workspace } from "@/db/schema"
+import { indexPages, type IndexSitemap, type Workspace } from "@/db/schema"
+import { googleRows } from "@/lib/searchDetail"
 import { authorizedGoogleClient, persistClientTokens } from "@/lib/google/oauth"
 import { readSitemap } from "@/lib/audit/crawl"
 import type { AuditConfig } from "@/lib/audit/config"
@@ -111,14 +112,11 @@ async function collectTargets(
     for (const url of result.urls) inSitemap.add(url)
   }
 
-  const since = toISO(subDays(new Date(), 90))
-  const searched = await db
-    .select({ page: gscPageDaily.page })
-    .from(gscPageDaily)
-    .where(and(eq(gscPageDaily.workspaceId, workspaceId), gte(gscPageDaily.date, since)))
-    .groupBy(gscPageDaily.page)
-    .orderBy(desc(sql`sum(${gscPageDaily.impressions})`))
-    .limit(MAX_PAGES)
+  // The pages people saw most in Google over the last 90 days.
+  const searched = (await googleRows(workspaceId, "page", { from: toISO(subDays(new Date(), 90)), to: toISO(new Date()) }, 1000))
+    .sort((a, b) => b.impressions - a.impressions)
+    .slice(0, MAX_PAGES)
+    .map((row) => ({ page: row.key }))
 
   const known = await db
     .select({ url: indexPages.url, checkedAt: indexPages.checkedAt })

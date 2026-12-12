@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto"
 import { eq } from "drizzle-orm"
-import { subDays, subWeeks, startOfWeek } from "date-fns"
+import { subDays } from "date-fns"
 import { bulkInsert, runBatch } from "../src/db/bulk"
 import { db } from "../src/db"
 import {
@@ -15,7 +15,6 @@ import {
   betaWaitlist,
   bingAiImports,
   bingAiRows,
-  bingSearchStats,
   competitorKeywords,
   competitorSnapshots,
   competitors,
@@ -174,20 +173,6 @@ async function seedBing() {
   }
   for (let i = 0; i < facts.length; i += 400) await upsertFacts(facts.slice(i, i + 400))
 
-  const rows: (typeof bingSearchStats.$inferInsert)[] = []
-  for (let w = 0; w < 26; w++) {
-    const date = toISO(startOfWeek(subWeeks(END, w), { weekStartsOn: 6 }))
-    const scale = 1 + ((26 - w) / 26) * 0.4
-    QUERIES.forEach((key, i) => {
-      const clicks = Math.round((60 / (i + 1.5)) * scale * (0.8 + rand() * 0.4))
-      rows.push({ workspaceId: WS, dimension: "query", key, date, clicks, impressions: Math.round(clicks * (20 + rand() * 30) + 40), position: Math.max(1, 2 + i * 1.3 + (rand() - 0.5) * 2) })
-    })
-    PAGES.slice(0, 16).forEach((path, i) => {
-      const clicks = Math.round((90 / (i + 1.4)) * scale * (0.8 + rand() * 0.4))
-      rows.push({ workspaceId: WS, dimension: "page", key: SITE + path, date, clicks, impressions: Math.round(clicks * (22 + rand() * 20) + 30), position: Math.max(1, 3 + i * 1.1 + (rand() - 0.5) * 2) })
-    })
-  }
-  await runBatch(bulkInsert(bingSearchStats, rows))
 }
 
 /** Bing's AI Performance exports: pages twice (for a comparison), queries and daily. */

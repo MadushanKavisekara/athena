@@ -6,8 +6,6 @@ import {
   workspaces,
   connections,
   metricDaily,
-  gscQueryDaily,
-  gscPageDaily,
   aiReferralDaily,
   keywords,
   keywordRankings,
@@ -220,87 +218,6 @@ export async function getManualMetricEntries(workspaceId: string, limit = 30) {
 /* ------------------------------------------------------------------ */
 /* Search Console breakdowns                                           */
 /* ------------------------------------------------------------------ */
-
-async function aggregateDimension(
-  table: typeof gscQueryDaily | typeof gscPageDaily,
-  dimension: "query" | "page",
-  workspaceId: string,
-  range: DateRange,
-  limit: number,
-) {
-  const col = dimension === "query" ? gscQueryDaily.query : gscPageDaily.page
-  const rows = await db
-    .select({
-      key: col,
-      clicks: sql<number>`sum(${table.clicks})`,
-      impressions: sql<number>`sum(${table.impressions})`,
-      // Impression-weighted, matching how Search Console reports it.
-      weighted: sql<number>`sum(${table.position} * ${table.impressions})`,
-    })
-    .from(table)
-    .where(
-      and(
-        eq(table.workspaceId, workspaceId),
-        gte(table.date, range.from),
-        lte(table.date, range.to),
-      ),
-    )
-    .groupBy(col)
-    .orderBy(desc(sql`sum(${table.clicks})`))
-    .limit(limit)
-
-  return rows.map((r) => ({
-    key: r.key as string,
-    clicks: Number(r.clicks ?? 0),
-    impressions: Number(r.impressions ?? 0),
-    ctr: r.impressions ? Number(r.clicks) / Number(r.impressions) : 0,
-    position: r.impressions ? Number(r.weighted) / Number(r.impressions) : 0,
-  }))
-}
-
-/** Top rows for the window, each carrying its change vs the comparison window. */
-export async function getDimensionWithChange(
-  dimension: "query" | "page",
-  workspaceId: string,
-  range: DateRange,
-  compare: DateRange,
-  limit = 100,
-) {
-  const table = dimension === "query" ? gscQueryDaily : gscPageDaily
-  const [current, previous] = await Promise.all([
-    aggregateDimension(table, dimension, workspaceId, range, limit),
-    aggregateDimension(table, dimension, workspaceId, compare, limit * 3),
-  ])
-  const prevByKey = new Map(previous.map((r) => [r.key, r]))
-
-  return current.map((row) => {
-    const prev = prevByKey.get(row.key)
-    return {
-      ...row,
-      prevClicks: prev?.clicks ?? 0,
-      clicksChange: row.clicks - (prev?.clicks ?? 0),
-      prevPosition: prev?.position ?? null,
-      // Negative = moved up the page, which is an improvement.
-      positionChange: prev ? row.position - prev.position : null,
-    }
-  })
-}
-
-/**
- * Positions 11-20: already ranking, not yet getting clicks. The single
- * highest-leverage report in day-to-day SEO work.
- */
-export async function getStrikingDistance(
-  workspaceId: string,
-  range: DateRange,
-  limit = 50,
-) {
-  const rows = await aggregateDimension(gscQueryDaily, "query", workspaceId, range, 1000)
-  return rows
-    .filter((r) => r.position >= 8 && r.position <= 20 && r.impressions > 0)
-    .sort((a, b) => b.impressions - a.impressions)
-    .slice(0, limit)
-}
 
 /* ------------------------------------------------------------------ */
 /* AI search                                                           */

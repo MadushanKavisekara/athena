@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm"
  *   pnpm db:seed
  */
 import { bulkInsert, runBatch } from "../src/db/bulk"
+import { SAMPLE_PAGES, SAMPLE_QUERIES } from "../src/lib/sampleSearch"
 import { db, dbReady } from "../src/db"
 import {
   workspaces,
@@ -13,8 +14,6 @@ import {
   channels,
   connections,
   metricDaily,
-  gscQueryDaily,
-  gscPageDaily,
   aiReferralDaily,
   keywords,
   keywordRankings,
@@ -95,39 +94,8 @@ const WORKSPACES = [
   },
 ]
 
-const QUERY_POOL = [
-  ["seo analytics dashboard", 2400, 41, "commercial"],
-  ["how to track ai traffic", 1300, 28, "informational"],
-  ["search console api guide", 880, 35, "informational"],
-  ["ga4 organic report", 1900, 44, "informational"],
-  ["best rank tracking tool", 3600, 68, "commercial"],
-  ["what is geo optimization", 720, 22, "informational"],
-  ["chatgpt referral traffic", 1600, 31, "informational"],
-  ["seo reporting template", 2900, 52, "commercial"],
-  ["perplexity citations seo", 480, 19, "informational"],
-  ["core web vitals checker", 4100, 61, "commercial"],
-  ["brightpath pricing", 1100, 12, "transactional"],
-  ["brightpath vs rankly", 640, 25, "commercial"],
-  ["keyword cannibalization fix", 590, 33, "informational"],
-  ["striking distance keywords", 430, 24, "informational"],
-  ["technical seo audit checklist", 3300, 57, "informational"],
-  ["llm seo strategy", 810, 26, "informational"],
-  ["backlink monitoring", 1750, 47, "commercial"],
-  ["organic ctr benchmarks", 920, 29, "informational"],
-] as const
-
-const PAGE_POOL = [
-  "/blog/seo-analytics-dashboard",
-  "/blog/track-ai-traffic-ga4",
-  "/blog/search-console-api",
-  "/features/rank-tracking",
-  "/pricing",
-  "/blog/geo-optimization-guide",
-  "/blog/technical-seo-audit",
-  "/compare/alternatives",
-  "/",
-  "/blog/striking-distance-keywords",
-]
+const QUERY_POOL = SAMPLE_QUERIES
+const PAGE_POOL = SAMPLE_PAGES
 
 async function main() {
   if (process.env.DATABASE === "remote") throw new Error("Sample data requires a local database. Never seed the hosted database.")
@@ -179,8 +147,6 @@ async function main() {
     console.log(`Seeding ${ws.name}…`)
     const facts: Fact[] = []
     const aiRows: (typeof aiReferralDaily.$inferInsert)[] = []
-    const queryRows: (typeof gscQueryDaily.$inferInsert)[] = []
-    const pageRows: (typeof gscPageDaily.$inferInsert)[] = []
 
     for (let i = 0; i < DAYS; i++) {
       const d = subDays(END, DAYS - 1 - i)
@@ -254,49 +220,12 @@ async function main() {
         })
       }
 
-      // Per-query and per-page breakdowns: only the last 120 days, to keep
-      // the seed file quick. Real syncs backfill the full window.
-      if (i > DAYS - 120) {
-        let remaining = clicks
-        QUERY_POOL.forEach(([q, vol], qi) => {
-          const share = Math.max(0.01, 0.26 / (qi * 0.55 + 1))
-          const qClicks = Math.max(0, Math.round(clicks * share * jitter(0.3)))
-          remaining -= qClicks
-          const qImpr = Math.round(qClicks * (18 + rand() * 30) + (vol as number) * 0.04)
-          queryRows.push({
-            workspaceId: ws.id,
-            date,
-            query: q as string,
-            clicks: qClicks,
-            impressions: qImpr,
-            ctr: qImpr ? qClicks / qImpr : 0,
-            position: 2 + qi * 1.6 + (rand() - 0.5) * 2.4,
-            source: "gsc",
-          })
-        })
-        PAGE_POOL.forEach((p, pi) => {
-          const share = Math.max(0.01, 0.3 / (pi * 0.6 + 1))
-          const pClicks = Math.max(0, Math.round(clicks * share * jitter(0.25)))
-          const pImpr = Math.round(pClicks * (20 + rand() * 24))
-          pageRows.push({
-            workspaceId: ws.id,
-            date,
-            page: `https://${ws.domain}${p}`,
-            clicks: pClicks,
-            impressions: pImpr,
-            ctr: pImpr ? pClicks / pImpr : 0,
-            position: 3 + pi * 1.4 + (rand() - 0.5) * 2,
-            source: "gsc",
-          })
-        })
-        void remaining
-      }
+      // Searches and pages aren't stored: the sample site makes them up
+      // from these daily clicks when a page asks (src/lib/sampleSearch.ts).
     }
 
     await upsertFacts(facts)
     await runBatch(bulkInsert(aiReferralDaily, aiRows))
-    await runBatch(bulkInsert(gscQueryDaily, queryRows))
-    await runBatch(bulkInsert(gscPageDaily, pageRows))
 
     // Tracked keywords + a year of positions (CSV-sourced, as in real life).
     const kwRows: (typeof keywords.$inferInsert)[] = []
