@@ -267,11 +267,7 @@ function ContentCard({ items, boardCount }: { items: ContentRow[]; boardCount: n
         </FooterLink>
       }
     >
-      {status === "loading" ? (
-        <p className="px-4 py-6 text-sm text-(--muted-2)">Loading from Google…</p>
-      ) : status === "error" ? (
-        <p className="px-4 py-6 text-sm text-(--muted-2)">Google didn't answer. Reload the page to try again.</p>
-      ) : rows.length ? (
+      {rows.length ? (
         <ul className="divide-y divide-(--ink)/[0.05]">
           {rows.map((item) => (
             <li key={item.id} className="flex items-center gap-3 px-3.5 py-[11px]">

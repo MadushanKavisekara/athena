@@ -4,7 +4,8 @@ import { safeErrorMessage } from "@/lib/security"
 import { getWorkspaceById } from "@/db/queries"
 import { currentUser } from "@/lib/auth/users"
 import { requestOrigin } from "@/lib/appOrigin"
-import { GOOGLE_OAUTH_COOKIE, googleAuthorizationUrl } from "@/lib/google/oauth"
+import { ANALYTICS_SCOPE, GOOGLE_OAUTH_COOKIE, googleAuthorizationUrl } from "@/lib/google/oauth"
+import { getStoredGoogleCredential } from "@/lib/google/credentials"
 import { redirectResponse } from "@/server/responses"
 
 /** Starts connecting a workspace to Google Search Console, and Analytics when asked for. */
@@ -23,9 +24,12 @@ export const Route = createFileRoute("/api/auth/google/start")({
         }
         const params = new URL(request.url).searchParams
         const workspaceId = params.get("workspaceId") ?? ""
-        const withAnalytics = params.get("analytics") === "1"
         const workspace = await getWorkspaceById(workspaceId)
         if (!workspace) return Response.json({ error: "Workspace not found." }, { status: 404 })
+        // Reconnecting must not drop Analytics for a site that already uses it.
+        const stored = await getStoredGoogleCredential(workspaceId).catch(() => null)
+        const withAnalytics = params.get("analytics") === "1" || Boolean(workspace.ga4PropertyId) ||
+          Boolean(stored?.scopes.includes(ANALYTICS_SCOPE))
 
         try {
           const returnTo = `/settings/integrations/google?workspaceId=${encodeURIComponent(workspaceId)}`

@@ -31,7 +31,10 @@ export const Route = createFileRoute("/api/auth/google/callback")({
         const params = new URL(request.url).searchParams
         const code = params.get("code")
         const rawState = params.get("state")
-        if (params.get("error")) return redirectWithError(request, "Google authorization was cancelled or denied.")
+        // Backing out on Google's screen is a choice, not a failure: say so calmly.
+        if (params.get("error")) {
+          return redirectResponse(new URL("/settings/integrations?google=cancelled", request.url), { clear: [GOOGLE_OAUTH_COOKIE] })
+        }
         if (!code || !rawState) return redirectWithError(request, "Google did not return an authorization code.")
 
         try {

@@ -13,7 +13,9 @@ export const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/analytics.readon
 /**
  * Search Console is asked for on its own. Analytics is a sensitive permission
  * that Google reviews separately, so it is only requested when someone chooses
- * to connect Analytics. Earlier grants are kept (include_granted_scopes).
+ * to connect Analytics, or already uses it. Earlier grants are not pulled in
+ * (no include_granted_scopes): a past Analytics grant would bring back Google's
+ * "hasn't verified this app" screen on a plain Search Console connect.
  */
 export function googleScopes(withAnalytics: boolean) {
   return ["openid", "email", SEARCH_CONSOLE_SCOPE, ...(withAnalytics ? [ANALYTICS_SCOPE] : [])]
@@ -93,7 +95,6 @@ export function googleAuthorizationUrl(workspaceId: string, returnTo: string, or
     nonce,
     url: client.generateAuthUrl({
       access_type: "offline",
-      include_granted_scopes: true,
       prompt: "consent",
       scope: googleScopes(withAnalytics),
       state,
