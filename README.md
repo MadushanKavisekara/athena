@@ -3,9 +3,11 @@
 [![Checks](https://github.com/MadushanKavisekara/athena/actions/workflows/ci.yml/badge.svg)](https://github.com/MadushanKavisekara/athena/actions/workflows/ci.yml)
 [![Licence: AGPL v3](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
 
-**Open-source dashboard for SEO & AI search.** Athena brings Google and Bing search
-performance, visits and citations from AI assistants, and the day-to-day SEO
-work into one place, for people running their own websites.
+**Open-source dashboard for SEO & AI search**
+
+Athena brings Google and Bing search performance, visits and citations from AI
+assistants, and the day-to-day SEO work into one place, for people running
+their own websites.
 
 Use it free at [app.athenaco.site](https://app.athenaco.site), or run your own
 copy on Cloudflare and Postgres. Each website gets a private workspace.

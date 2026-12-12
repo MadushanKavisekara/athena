@@ -2,7 +2,7 @@ import { RESEARCH_PAGES } from "@/lib/researchNavigation"
 
 export const siteConfig = {
   name: "Athena",
-  description: "Open-source dashboard for SEO & AI search.",
+  description: "Open-source dashboard for SEO & AI search",
 } as const
 
 export type NavItem = {
