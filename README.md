@@ -10,7 +10,7 @@ assistants, and the day-to-day SEO work into one place, for people running
 their own websites.
 
 Use it free at [app.athenaco.site](https://app.athenaco.site), or run your own
-copy on Cloudflare. Each website gets a private workspace.
+copy on Cloudflare's free plan. Each website gets a private workspace.
 
 ![The Overview page: search clicks, impressions, CTR, position, AI sessions and traffic by channel](docs/screenshots/overview.png)
 

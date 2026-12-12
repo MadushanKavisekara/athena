@@ -1,8 +1,8 @@
 # Working in this repo
 
 TanStack Start (Vite) · React 19 · Tailwind v4 · Drizzle + Cloudflare D1
-(SQLite), hosted on Cloudflare Workers (Workers Paid plan), with the morning
-jobs on Cloudflare cron triggers and a Cloudflare Queue.
+(SQLite), hosted on Cloudflare Workers (the free plan), with the morning
+jobs on GitHub Actions.
 Read [README.md](README.md) first for the app overview, then
 [docs/architecture.md](docs/architecture.md) for the data model everything else
 follows from.
@@ -13,6 +13,15 @@ follows from.
 insert into `metric_daily` directly. That function enforces the source-priority
 rule (manual outranks CSV outranks API), and bypassing it means a sync can
 silently destroy a number someone entered by hand.
+
+**Search terms and pages are never stored.** Athena keeps daily totals in
+`metric_daily`, AI referral detail, tracked keywords' ranking history and what
+people type or upload. Search terms and pages are asked of Search Console and
+Bing when a page needs them, through `src/lib/searchDetail.ts` (`googleRows()`,
+`bingRows()`, `getDimensionWithChange()`, `siteSearchConsole()`). Only add a
+stored table for data that can't be fetched again. Tests use the stand-in
+from `src/lib/searchStandIn.ts` (`setSearchConsoleStandIn()` with
+`fakeSearchConsole()`), never Google.
 
 **Never average a CTR or an average position.** CTR is recomputed from summed
 clicks and impressions; position is impression-weighted. `aggregate()` in
@@ -117,10 +126,16 @@ for a sign-in.
   the googleapis call shapes. The googleapis packages are far too large for a
   Worker. Node-only packages (`playwright-core`, `sharp`) never belong in
   `src/` code that a page or action reaches.
-- The morning jobs (daily sync, weekly audit and index check) run on
-  Cloudflare cron triggers. `scheduled` in `src/server.ts` puts each due job on
-  the `athena-jobs` queue, and the `queue` handler runs one job per message
-  (`src/server/jobs.ts`).
+- The free plan cuts long work short, so the morning jobs (daily sync, weekly
+  audit and index check) run from GitHub Actions: `scripts/run-jobs.ts`
+  (`pnpm jobs:run`) with `DATABASE=remote`, from
+  `.github/workflows/morning-jobs.yml` (daily at 00:45 UTC) and
+  `first-updates.yml` (hourly, first updates of newly connected websites).
+- Search terms and pages that a page loads after it opens (the Overview's Top
+  queries card, Organic Search's tables in a plain view) come through
+  `src/server/actions/searchDetail.ts`. The browser keeps a copy in IndexedDB
+  until the end of the UTC day (`useBrowserCached()` in
+  `src/lib/browserCache.ts`), and signing out clears it.
 - Per-minute request limits use the Workers Rate Limiting bindings
   (`RATE_20` to `RATE_300`) in `src/lib/requestLimits.ts`, with no database
   trip. Longer windows (sign-in attempts, uploads, jobs) use the

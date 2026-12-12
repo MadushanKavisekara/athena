@@ -47,15 +47,21 @@ tooltips and exports. CTR is recalculated from clicks and impressions. Position
 is impression-weighted, including in rolling trends and comparisons.
 
 Top queries and Top pages remain separate, compact tables with share bars and
-inline changes. Additional Countries, Devices, Search appearance and Dates
-breakdowns are selected in Filters and load independently. Search rows, sort
+inline changes. Athena doesn't store search terms or pages: it asks Google and
+Bing for them. In a plain view (no filters) the tables load just after the
+chart, and your browser keeps a copy until the end of the day (UTC), so
+opening the page again shows them at once. Signing out clears that copy.
+Additional Countries, Devices, Search appearance and Dates breakdowns are selected in Filters and load independently. Search rows, sort
 columns and paginate without another provider call. Export the filtered table or chart as CSV. The files
 include the report context and comparison. The hourly view's table shows hours.
 
 ## Availability and limits
 
-Unfiltered Google, All and Bing views use Athena's stored data and support dates
-and period comparisons. Saved reports are cached for one minute. Filtered Google
+Unfiltered Google, All and Bing views chart Athena's saved daily totals and
+support dates and period comparisons. Saved totals are cached for one minute.
+Their search term and page tables are asked of Google and Bing, kept in the
+server's memory for a few minutes and in the browser for the day. A filtered
+view asks Google for the chart and tables at once. Filtered Google
 API responses are cached for five minutes, independently by request so switching
 breakdowns reuses the same chart responses. Cache keys include the signed-in
 person, workspace, property and a digest of the connection grant. Authorization
@@ -63,7 +69,8 @@ is checked before reading any cached result. Identical requests in flight are
 shared. Failures are not retained.
 
 Refresh clears this workspace's report cache. Sync now also invalidates it after
-a Google or Bing sync. Manual entries and imports retain their existing layout
+a Google or Bing sync. Neither clears the browser's copy of a plain view's
+tables, which lasts until the end of the UTC day. Manual entries and imports retain their existing layout
 revalidation, which clears the saved-report entries. A scheduled sync can take
 up to one minute to appear in a previously cached unfiltered report. Appearance
 options are loaded only when requested in the dialog. The current report stays
@@ -72,9 +79,10 @@ Country, device, query/page matching, search appearance and search type filters
 require Google. Applying a Google segment selects the Google view to avoid
 mixing it with unfiltered Bing totals.
 
-Search Console retains 16 months. Athena can show older unfiltered archived
-values where a sync saved them. A segmented request outside the provider window
-asks you to change dates instead of displaying an unfiltered result. Historical
+Search Console retains 16 months (Bing about six). Athena keeps daily totals
+beyond that, so an unfiltered chart can show older values where a sync saved
+them. Search terms and pages stop at what Google and Bing still hold. A
+segmented request outside the provider window asks you to change dates instead of displaying an unfiltered result. Historical
 imports retain their original export periods and are displayed separately.
 
 Search Console may omit anonymized queries and rare rows, and chart aggregation

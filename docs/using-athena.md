@@ -16,8 +16,11 @@ sidebar.
   query, page, search type and search appearance filters, custom dates, period
   and segment comparisons, metric tabs, selectable chart intervals and CSV
   exports. Browse and filter query, page, country, device, appearance and date
-  breakdowns. See [search performance](search-performance.md) for availability
-  and data limits. Native Search Console exports retain their own periods.
+  breakdowns. Search terms and pages come straight from Google and Bing, so
+  they reach back as far as those keep them (16 months for Google).
+  Older history shows as daily totals only. See
+  [search performance](search-performance.md) for availability and data
+  limits. Native Search Console exports retain their own periods.
 - **AI Search**: visits from ChatGPT, Perplexity, Gemini, Claude, Copilot and
   Grok (classified from GA4 or PostHog referrers), Bing's AI citation report
   (CSV upload) and the citation tracker. Add the questions your customers ask;
@@ -124,6 +127,9 @@ Every morning at 00:45 UTC:
 - Sites with the weekly AI check switched on have every tracked question asked
   again, within the DataForSEO daily limit, and get one notification with the
   result.
+
+A website that was just connected doesn't wait for the morning: its first
+update runs within the hour.
 
 Paid DataForSEO research never runs on its own. The weekly AI check is the
 one exception, and only when you switch it on.

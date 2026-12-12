@@ -11,6 +11,7 @@ import {
   DialogDescription,
 } from "@/components/Dialog"
 import { RiEqualizerLine, RiRefreshLine, RiCloseLine } from "@remixicon/react"
+import { clearBrowserCache } from "@/lib/browserCache"
 import { PerformanceMenu } from "./PerformanceMenu"
 import {
   refreshPerformance,
@@ -192,13 +193,16 @@ export function PerformanceFilters({
           <button
             type="button"
             disabled={pending}
-            title="Reload this view. Filtered Google data is cached for five minutes."
+            title="Ask Google and Bing again for this view."
             onClick={() =>
               startTransition(async () => {
                 setRefreshError(null)
                 try {
                   await refreshPerformance(workspaceId)
-                  router.refresh()
+                  // The browser's copy of search terms goes too, and the page
+                  // reloads so its tables ask Google again.
+                  await clearBrowserCache()
+                  window.location.reload()
                 } catch {
                   setRefreshError("Refresh failed. Try again.")
                 }

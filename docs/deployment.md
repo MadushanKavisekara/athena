@@ -2,42 +2,37 @@
 
 [Back to the README](../README.md)
 
-Athena runs on Cloudflare Workers and keeps its data in Cloudflare D1. It
-needs the Workers Paid plan ($5 a month): the morning jobs use cron triggers,
-a Cloudflare Queue and up to five minutes of CPU time per job, which the free
-plan does not allow. Each installation gets its own Worker, database, Google
-OAuth project and unique secrets. Follow the
+Athena runs on Cloudflare Workers and keeps its data in Cloudflare D1. The
+free Workers plan is enough. The free plan cuts long work short, so the
+morning jobs run from GitHub Actions instead of on Cloudflare. Each
+installation gets its own Worker, database, Google OAuth project and unique
+secrets. Follow the
 [self-hosting guide](self-hosting.md) for first-owner setup and callback paths.
 
 1. Sign in to Cloudflare with `pnpm exec wrangler login`.
 2. Create the database, with its primary copy in eastern North America:
    `pnpm exec wrangler d1 create athena --location enam`. Put its id in
    `wrangler.jsonc` (`d1_databases`, `database_id`).
-3. Create the jobs queue: `pnpm exec wrangler queues create athena-jobs`.
-4. Create the tables with `pnpm db:migrate`, then the first owner with
+3. Create the tables with `pnpm db:migrate`, then the first owner with
    `DATABASE=remote pnpm db:bootstrap you@example.com`.
-5. Set the private settings as Worker secrets (`pnpm exec wrangler secret put NAME`):
+4. Set the private settings as Worker secrets (`pnpm exec wrangler secret put NAME`):
    `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
    `OAUTH_TOKEN_ENCRYPTION_KEY`, `SESSION_SECRET` and `CRON_SECRET`, plus the
    optional `PRIVACY_URL`, `TERMS_URL` and `PAGESPEED_API_KEY`. Never reuse
    credentials from another installation.
-6. `pnpm run deploy` builds and uploads the Worker.
+5. `pnpm run deploy` builds and uploads the Worker.
+6. Set up the morning jobs in your GitHub repository, as described below.
 
 - `APP_URL` is the exact HTTPS origin of the installation (the `workers.dev`
   address or a custom domain). Configure both Google callback paths on that
   origin. Sign-in and uploads reject requests made on another host.
-- The morning jobs (daily sync, weekly audit and index check) run on
-  Cloudflare cron triggers set in `wrangler.jsonc`: at 00:45 UTC for
-  everything due, and every hour for the first update of newly connected
-  websites. Each job goes on the `athena-jobs` queue and runs in its own
-  invocation, so one slow site can't hold up the others. Nothing else needs
-  setting up.
 - Per-minute request limits use the rate limiting bindings in
-  `wrangler.jsonc`; they need no setup either.
+  `wrangler.jsonc`; they need no setup.
 - Keep development and preview databases separate from production. `pnpm dev`
   uses a local copy of the database, never the live one.
-- D1 has no public API. Only the Worker reaches the database, through its
-  binding, so protect access to the Cloudflare account itself.
+- D1 has no public API of its own. Only the Worker (through its binding) and
+  Cloudflare API tokens for the account reach the database, so protect access
+  to the Cloudflare account and its tokens.
 - Sign-up is open by default. With it closed, Google sign-in is limited to the
   people in Settings, People and sign-up, which only the installation owner
   can manage. Users create private workspaces and
@@ -46,6 +41,33 @@ OAuth project and unique secrets. Follow the
   marketing site builds separately and has no default maintainer addresses.
 
 See [SECURITY.md](../SECURITY.md) for the access model and checks.
+
+## The morning jobs
+
+The daily sync, weekly audit and index check run from GitHub Actions, using
+`scripts/run-jobs.ts` (`pnpm jobs:run`) with `DATABASE=remote`. That reaches
+the live D1 database through Wrangler.
+
+- `.github/workflows/morning-jobs.yml` runs everything due, daily at 00:45 UTC.
+- `.github/workflows/first-updates.yml` runs every hour. It first asks D1,
+  through Cloudflare's API, whether a newly connected website is waiting for
+  its first update, and stops in seconds when none is.
+
+Add these repository secrets in GitHub (Settings, Secrets and variables,
+Actions):
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with **Account: D1 Edit** and
+  **Workers Scripts Edit**. Wrangler's remote access runs a temporary Worker,
+  so it needs both.
+- `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account id.
+- `OAUTH_TOKEN_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `SESSION_SECRET`, `PAGESPEED_API_KEY` and `APP_URL`, the same values as the
+  Worker's.
+
+Both workflows only run in the hosted copy's repository. In your own copy,
+change the repository name in their `if:` lines, and the `DATABASE_ID` in
+`first-updates.yml` to your database id. You can also start either one by
+hand from the Actions tab.
 
 ## Updating
 
@@ -66,7 +88,9 @@ POSTGRES_URL=postgres://... pnpm exec tsx scripts/copy-from-postgres.ts .local/d
 Load each file in order with
 `pnpm exec wrangler d1 execute athena --remote --file .local/d1-copy/000.sql`
 (then `001.sql` and so on), and compare the row counts in `counts.json`. The
-script never writes to Postgres. The files hold your data, so keep them out
+script never writes to Postgres. The old search term and page tables are not
+copied: Athena now asks Google and Bing for those when a page needs them, so
+only their daily totals carry over. The files hold your data, so keep them out
 of the repository.
 
 ## The website

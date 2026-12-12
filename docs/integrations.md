@@ -27,17 +27,22 @@ Bing uses one Bing Webmaster Tools API key for all workspaces, entered in
 Settings, Integrations and stored encrypted. Each workspace then picks its site from the
 account's verified list.
 
-A Cloudflare cron trigger runs the morning schedule once a day at 00:45 UTC.
-It works out what is due and puts each job on a Cloudflare Queue, which runs
-them one per invocation: the daily update for every connected source, and a
-weekly audit and index check (see `src/server/jobs.ts` and
-`src/lib/jobs/schedule.ts`). A second trigger runs every hour and queues only
-the first update of websites that have just connected. The `/api/cron/sync` and `/api/cron/job`
-routes do the same work over HTTP and require `CRON_SECRET`. Sources that failed last time are
-retried, failures and weekly results land in the owner's notification bell,
-and Sync now in Settings, Integrations pulls immediately. The Search Console update
-also fills keyword positions from `gsc_query_daily` with source `gsc`, below
-CSV and manual.
+GitHub Actions runs the morning schedule once a day at 00:45 UTC
+(`scripts/run-jobs.ts`, `pnpm jobs:run`). It works out what is due and runs
+it: the daily update for every connected source, and a weekly audit and index
+check (see `src/lib/jobs/schedule.ts`). A second workflow runs every hour, only
+for the first update of websites that have just connected. The
+`/api/cron/sync` and `/api/cron/job` routes do the same work over HTTP and
+require `CRON_SECRET`, but Cloudflare's free plan can cut long jobs short
+there. Sources that failed last time are retried, failures and weekly results
+land in the owner's notification bell, and Sync now in Settings, Integrations
+pulls immediately.
+
+The daily update saves daily totals only. Search terms and pages are not
+stored: pages ask Search Console and Bing for them when needed
+(`src/lib/searchDetail.ts`). The Search Console update also asks for the
+positions of tracked keywords only (one regex filter for just those keywords)
+and saves them in `keyword_rankings` with source `gsc`, below CSV and manual.
 
 See [deployment](deployment.md) for the database and production settings.
 

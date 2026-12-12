@@ -119,6 +119,9 @@ async function main() {
       ga4PropertyId: w.ga4PropertyId,
       rankProvider: w.rankProvider,
       isDefault: w.isDefault,
+      // A sample site: nothing asks Google for it, and its search terms and
+      // pages are made up from its daily clicks (src/lib/sampleSearch.ts).
+      isSample: true,
       // Seeded workspaces are fully configured, so they don't nag on first run.
       onboardingCompletedAt: new Date(),
       createdAt: new Date(),

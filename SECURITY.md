@@ -28,6 +28,9 @@ columns. Provider tokens are encrypted with AES-256-GCM and stay server-side.
 Sign-in state expires and Google connections are bound to the initiating user.
 Google identity tokens must contain a verified email. Athena has no local login
 passwords. Browser sessions stay in HttpOnly cookies, never local storage.
+Search terms and pages that a page asked Google or Bing for are kept in the
+browser (IndexedDB) until the end of the UTC day, and signing out clears
+them. They are never stored in the database.
 
 `APP_URL` pins the installation's origin for OAuth and requests carrying
 cookies. Browser POST endpoints check Origin. Audits and sitemap/indexing fetches
@@ -38,9 +41,12 @@ the same public-address checks and block
 service workers and WebSockets. Operators should also restrict network egress
 to public destinations at the hosting layer.
 
-The database is Cloudflare D1. It has no public API: only the Worker reaches
-it, through its binding. Anyone with access to the Cloudflare account can read
-it, so keep that account's access tight. Workspace isolation is enforced by
+The database is Cloudflare D1. It has no public API of its own: only the
+Worker (through its binding) and Cloudflare API tokens for the account reach
+it. Anyone with access to the Cloudflare account can read it, so keep that
+account's access tight. The morning jobs run from GitHub Actions with a
+Cloudflare API token limited to D1 Edit and Workers Scripts Edit, kept in the
+repository's secrets; treat those secrets like access to the account. Workspace isolation is enforced by
 application authorization.
 
 Per-minute request limits use Cloudflare's rate limiter. Longer windows
