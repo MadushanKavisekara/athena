@@ -1,5 +1,6 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
-import { db } from "./index"
+import { and, eq } from "drizzle-orm"
+import { db, inList } from "./index"
+import { bulkInsert, runBatch } from "./bulk"
 import { metricDaily } from "./schema"
 import { SOURCE_PRIORITY, type SourceId } from "@/lib/constants"
 
@@ -46,7 +47,7 @@ export async function upsertFacts(facts: Fact[]): Promise<UpsertResult> {
       source: metricDaily.source,
     })
     .from(metricDaily)
-    .where(inArray(metricDaily.workspaceId, workspaceIds))
+    .where(inList(metricDaily.workspaceId, workspaceIds))
 
   const cellKey = (f: {
     workspaceId: string
@@ -60,7 +61,6 @@ export async function upsertFacts(facts: Fact[]): Promise<UpsertResult> {
   )
 
   // Keyed by cell so a batch naming one cell twice keeps its last value;
-  // Postgres refuses to update the same row twice in one statement.
   const toWrite = new Map<string, Fact>()
   const blockedByManual: UpsertResult["blockedByManual"] = []
   let skipped = 0
@@ -78,43 +78,26 @@ export async function upsertFacts(facts: Fact[]): Promise<UpsertResult> {
   }
 
   const rows = [...toWrite.values()]
-  const CHUNK = 500
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const chunk = rows.slice(i, i + CHUNK)
-    await db
-      .insert(metricDaily)
-      .values(
-        chunk.map((f) => ({
-          workspaceId: f.workspaceId,
-          channelId: f.channelId,
-          date: f.date,
-          metricKey: f.metricKey,
-          value: f.value,
-          source: f.source,
-          connectionId: f.connectionId ?? null,
-          isOverride:
-            f.source === "manual" && existingSource.has(cellKey(f)),
-          note: f.note ?? null,
-          updatedAt: new Date(),
-        })),
-      )
-      .onConflictDoUpdate({
-        target: [
-          metricDaily.workspaceId,
-          metricDaily.channelId,
-          metricDaily.date,
-          metricDaily.metricKey,
-        ],
-        set: {
-          value: sql`excluded.value`,
-          source: sql`excluded.source`,
-          connectionId: sql`excluded.connection_id`,
-          isOverride: sql`excluded.is_override`,
-          note: sql`excluded.note`,
-          updatedAt: sql`now()`,
-        },
-      })
-  }
+  const now = new Date()
+  await runBatch(bulkInsert(
+    metricDaily,
+    rows.map((f) => ({
+      workspaceId: f.workspaceId,
+      channelId: f.channelId,
+      date: f.date,
+      metricKey: f.metricKey,
+      value: f.value,
+      source: f.source,
+      connectionId: f.connectionId ?? null,
+      isOverride: f.source === "manual" && existingSource.has(cellKey(f)),
+      note: f.note ?? null,
+      updatedAt: now,
+    })),
+    {
+      target: [metricDaily.workspaceId, metricDaily.channelId, metricDaily.date, metricDaily.metricKey],
+      update: ["value", "source", "connectionId", "isOverride", "note", "updatedAt"],
+    },
+  ))
 
   return { written: rows.length, skipped, blockedByManual }
 }

@@ -18,9 +18,9 @@ async function aggregate(
   const rows = await db
     .select({
       key: bingSearchStats.key,
-      clicks: sql<number>`sum(${bingSearchStats.clicks})::float8`,
-      impressions: sql<number>`sum(${bingSearchStats.impressions})::float8`,
-      weighted: sql<number>`sum(${bingSearchStats.position} * ${bingSearchStats.impressions})::float8`,
+      clicks: sql<number>`sum(${bingSearchStats.clicks})`,
+      impressions: sql<number>`sum(${bingSearchStats.impressions})`,
+      weighted: sql<number>`sum(${bingSearchStats.position} * ${bingSearchStats.impressions})`,
     })
     .from(bingSearchStats)
     .where(and(
@@ -78,8 +78,8 @@ export async function getBingStrikingDistance(workspaceId: string, range: DateRa
 export async function getBingAveragePosition(workspaceId: string, range: DateRange) {
   const [row] = await db
     .select({
-      impressions: sql<number>`sum(${bingSearchStats.impressions})::float8`,
-      weighted: sql<number>`sum(${bingSearchStats.position} * ${bingSearchStats.impressions})::float8`,
+      impressions: sql<number>`sum(${bingSearchStats.impressions})`,
+      weighted: sql<number>`sum(${bingSearchStats.position} * ${bingSearchStats.impressions})`,
     })
     .from(bingSearchStats)
     .where(and(

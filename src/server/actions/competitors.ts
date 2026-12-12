@@ -5,6 +5,7 @@ import { revalidatePath } from "@/server/request"
 import { and, count, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import { db } from "@/db"
+import { bulkInsert, runBatch } from "@/db/bulk"
 import {
   competitorKeywords,
   competitorSnapshots,
@@ -163,12 +164,12 @@ export async function uploadPositions(
   const authorityScore = optionalNumber(formData.get("authorityScore"))
   const referringDomains = optionalNumber(formData.get("referringDomains"))
   const snapshotId = `csnap_${crypto.randomUUID()}`
-  await db.transaction(async (tx) => {
-    // Uploading the same date again replaces that day's file.
-    await tx
+  // One atomic step. Uploading the same date again replaces that day's file.
+  await runBatch([
+    db
       .delete(competitorSnapshots)
-      .where(and(eq(competitorSnapshots.competitorId, owner), eq(competitorSnapshots.date, date)))
-    await tx.insert(competitorSnapshots).values({
+      .where(and(eq(competitorSnapshots.competitorId, owner), eq(competitorSnapshots.date, date))),
+    db.insert(competitorSnapshots).values({
       id: snapshotId,
       competitorId: owner,
       date,
@@ -179,8 +180,8 @@ export async function uploadPositions(
         : null,
       authorityScore,
       referringDomains: referringDomains == null ? null : Math.round(referringDomains),
-    })
-    const values = rows.map((r) => ({
+    }),
+    ...bulkInsert(competitorKeywords, rows.map((r) => ({
       snapshotId,
       keyword: r.keyword,
       position: r.position,
@@ -190,11 +191,8 @@ export async function uploadPositions(
       url: r.url,
       traffic: r.traffic,
       intent: r.intent,
-    }))
-    for (let i = 0; i < values.length; i += 300) {
-      await tx.insert(competitorKeywords).values(values.slice(i, i + 300))
-    }
-  })
+    }))),
+  ])
 
   revalidatePath("/competitors")
   return { ok: true, message: `Saved ${rows.length} keywords for ${expected}, dated ${date}.` }

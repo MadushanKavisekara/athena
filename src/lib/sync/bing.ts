@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm"
-import { db } from "@/db"
+import { db, slices, inList } from "@/db"
+import { bulkInsert, runBatch } from "@/db/bulk"
 import { bingSearchStats } from "@/db/schema"
 import { upsertFacts, type Fact } from "@/db/facts"
 import {
@@ -85,18 +86,15 @@ async function replaceStats(
   }
 
   const weeks = [...new Set([...merged.values()].map((r) => r.date))]
-  await db.transaction(async (tx) => {
-    for (const week of weeks) {
-      await tx.delete(bingSearchStats).where(and(
-        eq(bingSearchStats.workspaceId, workspaceId),
-        eq(bingSearchStats.dimension, dimension),
-        eq(bingSearchStats.date, week),
-      ))
-    }
-    const values = [...merged.values()].map((r) => ({ workspaceId, dimension, ...r }))
-    for (let i = 0; i < values.length; i += 200) {
-      await tx.insert(bingSearchStats).values(values.slice(i, i + 200))
-    }
-  })
+  const values = [...merged.values()].map((r) => ({ workspaceId, dimension, ...r }))
+  // One atomic step: the weeks' old rows out, the new ones in.
+  await runBatch([
+    ...slices(weeks).map((part) => db.delete(bingSearchStats).where(and(
+      eq(bingSearchStats.workspaceId, workspaceId),
+      eq(bingSearchStats.dimension, dimension),
+      inList(bingSearchStats.date, part),
+    ))),
+    ...bulkInsert(bingSearchStats, values),
+  ])
   return merged.size
 }

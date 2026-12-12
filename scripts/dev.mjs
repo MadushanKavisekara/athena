@@ -1,7 +1,7 @@
 // Starts the app locally (http://localhost:3000 unless --port says otherwise)
 // in Cloudflare's local runtime. Settings come from .env.local; any of them
-// passed in by the caller (the sample-data demo) win. The database
-// connection goes straight to DIRECT_URL, standing in for Hyperdrive's pool.
+// passed in by the caller (the sample-data demo) win. The database is the
+// local D1 copy in .wrangler/state (`pnpm db:migrate:local` creates it).
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 
@@ -24,7 +24,7 @@ for (const file of existsSync(lockDir) ? readdirSync(lockDir) : []) {
 }
 
 const SETTINGS = [
-  "DATABASE_URL", "DIRECT_URL", "APP_URL", "DEV_AUTH_EMAIL", "OAUTH_TOKEN_ENCRYPTION_KEY",
+  "APP_URL", "DEV_AUTH_EMAIL", "OAUTH_TOKEN_ENCRYPTION_KEY",
   "SESSION_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "CRON_SECRET",
   "PAGESPEED_API_KEY", "PRIVACY_URL", "TERMS_URL", "AUDIT_LOCAL_CHROME",
 ]
@@ -42,14 +42,13 @@ const env = { ...fileEnv }
 for (const key of SETTINGS) if (process.env[key]) env[key] = process.env[key]
 
 // Wrangler reads local settings from .dev.vars (never committed).
-const skip = new Set(["DATABASE_URL", "DIRECT_URL"])
 writeFileSync(
   new URL("../.dev.vars", import.meta.url),
-  SETTINGS.filter((key) => env[key] && !skip.has(key)).map((key) => `${key}=${JSON.stringify(env[key])}`).join("\n") + "\n",
+  SETTINGS.filter((key) => env[key]).map((key) => `${key}=${JSON.stringify(env[key])}`).join("\n") + "\n",
 )
 const child = spawn("pnpm", ["exec", "vite", "dev", ...process.argv.slice(2)], {
   stdio: "inherit",
-  env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: env.DIRECT_URL ?? env.DATABASE_URL },
+  env: process.env,
 })
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal))
 child.on("exit", (code) => process.exit(code ?? 0))

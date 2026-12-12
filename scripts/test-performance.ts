@@ -521,7 +521,8 @@ async function main() {
     "Performance filters, request scoping, period and segment comparison, weighted metrics, gaps, hourly data and validation checks passed."
   )
 }
-main().catch((error) => {
+// The database stand-in keeps the process open, so leave explicitly.
+main().then(() => process.exit(0), (error) => {
   console.error(error)
   process.exit(1)
 })

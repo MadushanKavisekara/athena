@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only"
 import { requireUser } from "@/lib/auth/access"
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm"
-import { db } from "./index"
+import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm"
+import { db, inList } from "./index"
 import {
   workspaces,
   connections,
@@ -232,10 +232,10 @@ async function aggregateDimension(
   const rows = await db
     .select({
       key: col,
-      clicks: sql<number>`sum(${table.clicks})::float8`,
-      impressions: sql<number>`sum(${table.impressions})::float8`,
+      clicks: sql<number>`sum(${table.clicks})`,
+      impressions: sql<number>`sum(${table.impressions})`,
       // Impression-weighted, matching how Search Console reports it.
-      weighted: sql<number>`sum(${table.position} * ${table.impressions})::float8`,
+      weighted: sql<number>`sum(${table.position} * ${table.impressions})`,
     })
     .from(table)
     .where(
@@ -310,9 +310,9 @@ export async function getAiBreakdown(workspaceId: string, range: DateRange) {
   const rows = await db
     .select({
       aiSource: aiReferralDaily.aiSource,
-      sessions: sql<number>`sum(${aiReferralDaily.sessions})::float8`,
-      engaged: sql<number>`sum(${aiReferralDaily.engagedSessions})::float8`,
-      conversions: sql<number>`sum(${aiReferralDaily.conversions})::float8`,
+      sessions: sql<number>`sum(${aiReferralDaily.sessions})`,
+      engaged: sql<number>`sum(${aiReferralDaily.engagedSessions})`,
+      conversions: sql<number>`sum(${aiReferralDaily.conversions})`,
     })
     .from(aiReferralDaily)
     .where(
@@ -383,7 +383,7 @@ export async function getKeywordsWithRankings(workspaceId: string, range: DateRa
     .from(keywordRankings)
     .where(
       and(
-        inArray(
+        inList(
           keywordRankings.keywordId,
           kws.map((k) => k.id),
         ),

@@ -2,8 +2,8 @@
 import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
-import { and, eq, inArray, ne, sql } from "drizzle-orm"
-import { db } from "@/db"
+import { and, eq, ne, sql } from "drizzle-orm"
+import { db, inList } from "@/db"
 import { fillRankingsFromSearchConsole, upsertManualKeywordPosition } from "@/db/keywordPositions"
 import { nextSortOrder } from "@/db/outcomes"
 import {
@@ -122,7 +122,7 @@ export async function addTargetKeywords(
     .where(
       and(
         eq(keywords.workspaceId, workspaceId),
-        inArray(
+        inList(
           sql`lower(${keywords.keyword})`,
           list.map((k) => k.toLowerCase()),
         ),

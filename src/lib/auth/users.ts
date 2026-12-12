@@ -3,6 +3,7 @@ import { and, asc, eq, ne } from "drizzle-orm"
 import { cookies, headers } from "@/server/request"
 import { perRequest } from "@/server/context"
 import { db } from "@/db"
+import { runBatch } from "@/db/bulk"
 import { appUsers, betaWaitlist, userAvatars } from "@/db/schema"
 import { SESSION_COOKIE, readSession } from "./session"
 import { devBypassEmail } from "./devBypass"
@@ -23,12 +24,10 @@ export async function getUser(email: string) {
 /** Approval grants sign-in only. The person creates their own workspaces. */
 export async function addUser(email: string) {
   const normalized = email.trim().toLowerCase()
-  return db.transaction(async (tx) => {
-    const [user] = await tx.insert(appUsers).values({ email: normalized, role: "member" })
-      .onConflictDoUpdate({ target: appUsers.email, set: { active: true } }).returning()
-    await tx.update(betaWaitlist).set({ status: "approved" }).where(eq(betaWaitlist.email, normalized))
-    return user
-  })
+  const [user] = await db.insert(appUsers).values({ email: normalized, role: "member" })
+    .onConflictDoUpdate({ target: appUsers.email, set: { active: true } }).returning()
+  await db.update(betaWaitlist).set({ status: "approved" }).where(eq(betaWaitlist.email, normalized))
+  return user
 }
 
 /**
@@ -62,20 +61,20 @@ export async function recordSignIn(email: string, name: string | null, picture: 
 export async function saveAvatar(email: string, contentType: string, data: string) {
   const id = randomUUID()
   const owner = email.toLowerCase()
-  await db.transaction(async (tx) => {
-    await tx.insert(userAvatars).values({ id, email: owner, contentType, data })
-    await tx.update(appUsers).set({ avatarId: id }).where(eq(appUsers.email, owner))
-    await tx.delete(userAvatars).where(and(eq(userAvatars.email, owner), ne(userAvatars.id, id)))
-  })
+  await runBatch([
+    db.insert(userAvatars).values({ id, email: owner, contentType, data }),
+    db.update(appUsers).set({ avatarId: id }).where(eq(appUsers.email, owner)),
+    db.delete(userAvatars).where(and(eq(userAvatars.email, owner), ne(userAvatars.id, id))),
+  ])
 }
 
 /** Drops the uploaded photo, so the Google photo (or initials) shows again. */
 export async function removeAvatar(email: string) {
   const owner = email.toLowerCase()
-  await db.transaction(async (tx) => {
-    await tx.update(appUsers).set({ avatarId: null }).where(eq(appUsers.email, owner))
-    await tx.delete(userAvatars).where(eq(userAvatars.email, owner))
-  })
+  await runBatch([
+    db.update(appUsers).set({ avatarId: null }).where(eq(appUsers.email, owner)),
+    db.delete(userAvatars).where(eq(userAvatars.email, owner)),
+  ])
 }
 
 export async function getAvatar(id: string, viewer?: { email: string; role: string }) {

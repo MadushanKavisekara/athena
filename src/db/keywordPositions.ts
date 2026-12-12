@@ -1,5 +1,6 @@
 import { and, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm"
-import { db } from "./index"
+import { db, slices, inList } from "./index"
+import { bulkInsert, runBatch } from "./bulk"
 import { gscQueryDaily, keywordRankings, keywords } from "./schema"
 
 type Ranking = typeof keywordRankings.$inferInsert
@@ -16,27 +17,27 @@ export async function importKeywordPositions(rows: Omit<Ranking, "source">[]) {
   if (!rows.length) return { imported: 0, protected: 0 }
   const dates = [...new Set(rows.map((row) => row.date))]
   const ids = [...new Set(rows.map((row) => row.keywordId))]
-  const existing = await db.select({ keywordId: keywordRankings.keywordId, date: keywordRankings.date })
-    .from(keywordRankings).where(and(
-      inArray(keywordRankings.keywordId, ids),
-      inArray(keywordRankings.date, dates),
-      eq(keywordRankings.source, "manual"),
-    ))
+  // D1 takes up to 100 values a statement, so the lookup goes in slices.
+  const existing = []
+  for (const someIds of slices(ids, 2)) {
+    existing.push(...await db.select({ keywordId: keywordRankings.keywordId, date: keywordRankings.date })
+      .from(keywordRankings).where(and(
+        inList(keywordRankings.keywordId, someIds),
+        dates.length <= 40 ? inList(keywordRankings.date, dates) : undefined,
+        eq(keywordRankings.source, "manual"),
+      )))
+  }
   const protectedCells = new Set(existing.map((row) => `${row.keywordId}|${row.date}`))
-  // Postgres refuses to update the same row twice in one statement, so a file
-  // listing a keyword twice for one date keeps its last row.
+  // A file listing a keyword twice for one date keeps its last row.
   const accepted = [...new Map(rows
     .filter((row) => !protectedCells.has(`${row.keywordId}|${row.date}`))
     .map((row) => [`${row.keywordId}|${row.date}`, row])).values()]
 
-  for (let i = 0; i < accepted.length; i += 400) {
-    await db.insert(keywordRankings).values(accepted.slice(i, i + 400).map((row) => ({ ...row, source: "csv" })))
-      .onConflictDoUpdate({
-        target: [keywordRankings.keywordId, keywordRankings.date],
-        setWhere: ne(keywordRankings.source, "manual"),
-        set: { position: sql`excluded.position`, url: sql`excluded.url`, source: "csv" },
-      })
-  }
+  await runBatch(bulkInsert(keywordRankings, accepted.map((row) => ({ ...row, source: "csv" })), {
+    target: [keywordRankings.keywordId, keywordRankings.date],
+    update: ["position", "url", "source"],
+    where: ne(keywordRankings.source, "manual"),
+  }))
   return { imported: accepted.length, protected: rows.length - accepted.length }
 }
 
@@ -58,10 +59,13 @@ export async function importRankingRows(workspaceId: string, parsed: RankingRow[
   if (parsed.length === 0) return { imported: 0, protected: 0 }
 
   const names = [...new Set(parsed.map((p) => p.keyword))]
-  const existing = await db
-    .select({ id: keywords.id, keyword: keywords.keyword })
-    .from(keywords)
-    .where(and(eq(keywords.workspaceId, workspaceId), inArray(keywords.keyword, names)))
+  const existing = []
+  for (const someNames of slices(names, 1)) {
+    existing.push(...await db
+      .select({ id: keywords.id, keyword: keywords.keyword })
+      .from(keywords)
+      .where(and(eq(keywords.workspaceId, workspaceId), inList(keywords.keyword, someNames))))
+  }
   const idByKeyword = new Map(existing.map((k) => [k.keyword, k.id]))
 
   const seen = new Set<string>()
@@ -85,9 +89,7 @@ export async function importRankingRows(workspaceId: string, parsed: RankingRow[
       }
     })
 
-  for (let i = 0; i < toInsert.length; i += 400) {
-    await db.insert(keywords).values(toInsert.slice(i, i + 400))
-  }
+  await runBatch(bulkInsert(keywords, toInsert))
 
   const result = await importKeywordPositions(
     parsed.map((p) => ({
@@ -118,7 +120,7 @@ export async function fillRankingsFromSearchConsole(
   if (keywordIds && keywordIds.length === 0) return
   const inWorkspace = and(
     eq(keywords.workspaceId, workspaceId),
-    keywordIds ? inArray(keywords.id, keywordIds) : undefined,
+    keywordIds ? inList(keywords.id, keywordIds) : undefined,
   )
 
   // Google revises recent days, and a renamed keyword matches a different
@@ -135,8 +137,8 @@ export async function fillRankingsFromSearchConsole(
     .select(
       db
         .select({
-          // Insert-select lists every column in order, the serial id included.
-          id: sql<number>`nextval(pg_get_serial_sequence('keyword_rankings', 'id'))`.as("id"),
+          // Insert-select lists every column in order; a null id takes the next one.
+          id: sql<number>`null`.as("id"),
           keywordId: keywords.id,
           date: gscQueryDaily.date,
           position: gscQueryDaily.position,

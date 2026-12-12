@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
-import { db } from "./index"
+import { and, asc, eq, sql } from "drizzle-orm"
+import { db, slices, inList } from "./index"
+import { bulkInsert, runBatch } from "./bulk"
 import { fillRankingsFromSearchConsole } from "./keywordPositions"
 import { contentItems, customFields, importColumnMemory, keywords } from "./schema"
 import { toISO } from "@/lib/dates"
@@ -7,13 +8,6 @@ import { resolvePublishedAt } from "@/lib/outcomes"
 import type { ContentStatus } from "@/lib/constants"
 import { normaliseHeader, type ImportEntity, type ParsedRow } from "@/lib/tableImport"
 
-const CHUNK = 500
-
-function chunks<T>(list: T[], size = CHUNK) {
-  const out: T[][] = []
-  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
-  return out
-}
 
 export async function getCustomFields(workspaceId: string, entity: ImportEntity) {
   return db
@@ -44,15 +38,10 @@ export async function rememberColumns(
     target: c.target,
     updatedAt: new Date(),
   }))
-  for (const part of chunks(values)) {
-    await db
-      .insert(importColumnMemory)
-      .values(part)
-      .onConflictDoUpdate({
-        target: [importColumnMemory.workspaceId, importColumnMemory.entity, importColumnMemory.header],
-        set: { target: sql`excluded.target`, updatedAt: sql`excluded.updated_at` },
-      })
-  }
+  await runBatch(bulkInsert(importColumnMemory, values, {
+    target: [importColumnMemory.workspaceId, importColumnMemory.entity, importColumnMemory.header],
+    update: ["target", "updatedAt"],
+  }))
 }
 
 /**
@@ -80,13 +69,13 @@ export async function ensureCustomFields(
 export async function findKeywords(workspaceId: string, texts: string[]) {
   const lowered = [...new Set(texts.map((t) => t.toLowerCase()))]
   const found: (typeof keywords.$inferSelect)[] = []
-  for (const part of chunks(lowered)) {
+  for (const part of slices(lowered)) {
     if (part.length === 0) continue
     found.push(
       ...(await db
         .select()
         .from(keywords)
-        .where(and(eq(keywords.workspaceId, workspaceId), inArray(sql`lower(${keywords.keyword})`, part)))),
+        .where(and(eq(keywords.workspaceId, workspaceId), inList(sql`lower(${keywords.keyword})`, part)))),
     )
   }
   return new Map(found.map((k) => [k.keyword.toLowerCase(), k]))
@@ -112,51 +101,48 @@ export async function importKeywordRows(workspaceId: string, rows: ParsedRow[]) 
     workspaceId,
     rows.map((r) => r.values.keyword as string),
   )
-  let added = 0
-  let updated = 0
-
-  await db.transaction(async (tx) => {
-    const fresh = rows.filter((r) => !existing.has((r.values.keyword as string).toLowerCase()))
-    for (const part of chunks(fresh, 200)) {
-      await tx.insert(keywords).values(
-        part.map((r) => ({
-          id: `kw_${crypto.randomUUID()}`,
-          workspaceId,
-          keyword: r.values.keyword as string,
-          isTarget: true,
-          priority: str(r.values.priority) ?? "medium",
-          intent: str(r.values.intent),
-          cluster: str(r.values.cluster),
-          volume: num(r.values.volume),
-          difficulty: num(r.values.difficulty),
-          targetUrl: str(r.values.targetUrl),
-          notes: str(r.values.notes),
-          custom: r.custom,
-        })),
-      )
-      added += part.length
-    }
-
-    for (const r of rows) {
-      const found = existing.get((r.values.keyword as string).toLowerCase())
-      if (!found) continue
-      await tx
-        .update(keywords)
-        .set({
-          isTarget: true,
-          priority: str(r.values.priority) ?? found.priority ?? "medium",
-          intent: str(r.values.intent) ?? found.intent,
-          cluster: str(r.values.cluster) ?? found.cluster,
-          volume: num(r.values.volume) ?? found.volume,
-          difficulty: num(r.values.difficulty) ?? found.difficulty,
-          targetUrl: str(r.values.targetUrl) ?? found.targetUrl,
-          notes: str(r.values.notes) ?? found.notes,
-          custom: { ...found.custom, ...r.custom },
-        })
-        .where(eq(keywords.id, found.id))
-      updated++
-    }
+  // New keywords and updates to known ones go in one upsert, keyed on the
+  // keyword as saved (its case included), in one atomic step.
+  const fresh = rows.filter((r) => !existing.has((r.values.keyword as string).toLowerCase()))
+  const known = rows.flatMap((r) => {
+    const found = existing.get((r.values.keyword as string).toLowerCase())
+    return found ? [{ r, found }] : []
   })
+  await runBatch(bulkInsert(keywords, [
+    ...fresh.map((r) => ({
+      id: `kw_${crypto.randomUUID()}`,
+      workspaceId,
+      keyword: r.values.keyword as string,
+      isTarget: true,
+      priority: str(r.values.priority) ?? "medium",
+      intent: str(r.values.intent),
+      cluster: str(r.values.cluster),
+      volume: num(r.values.volume),
+      difficulty: num(r.values.difficulty),
+      targetUrl: str(r.values.targetUrl),
+      notes: str(r.values.notes),
+      custom: r.custom,
+    })),
+    ...known.map(({ r, found }) => ({
+      id: found.id,
+      workspaceId,
+      keyword: found.keyword,
+      isTarget: true,
+      priority: str(r.values.priority) ?? found.priority ?? "medium",
+      intent: str(r.values.intent) ?? found.intent,
+      cluster: str(r.values.cluster) ?? found.cluster,
+      volume: num(r.values.volume) ?? found.volume,
+      difficulty: num(r.values.difficulty) ?? found.difficulty,
+      targetUrl: str(r.values.targetUrl) ?? found.targetUrl,
+      notes: str(r.values.notes) ?? found.notes,
+      custom: { ...found.custom, ...r.custom },
+    })),
+  ], {
+    target: [keywords.workspaceId, keywords.keyword],
+    update: ["isTarget", "priority", "intent", "cluster", "volume", "difficulty", "targetUrl", "notes", "custom"],
+  }))
+  const added = fresh.length
+  const updated = known.length
 
   if (added) await fillRankingsFromSearchConsole(workspaceId)
   return { added, updated }
@@ -176,67 +162,65 @@ export async function importContentRows(workspaceId: string, rows: ParsedRow[]) 
   const today = toISO(new Date())
 
   const sortRows = await db
-    .select({ status: contentItems.status, max: sql<number | null>`max(${contentItems.sortOrder})::float8` })
+    .select({ status: contentItems.status, max: sql<number | null>`max(${contentItems.sortOrder})` })
     .from(contentItems)
     .where(eq(contentItems.workspaceId, workspaceId))
     .groupBy(contentItems.status)
   const nextSort = new Map(sortRows.map((r) => [r.status, Number(r.max ?? 0) + 1]))
 
   let keywordsAdded = 0
-  await db.transaction(async (tx) => {
-    const keywordIds = new Map<string, string>()
-    for (const text of keywordTexts) {
-      const key = text.toLowerCase()
-      if (keywordIds.has(key)) continue
-      const found = known.get(key)
-      if (found) {
-        if (!found.isTarget) {
-          await tx
-            .update(keywords)
-            .set({ isTarget: true, priority: found.priority ?? "medium" })
-            .where(eq(keywords.id, found.id))
-        }
-        keywordIds.set(key, found.id)
-        continue
+  const keywordIds = new Map<string, string>()
+  const keywordRows: (typeof keywords.$inferInsert)[] = []
+  for (const text of keywordTexts) {
+    const key = text.toLowerCase()
+    if (keywordIds.has(key)) continue
+    const found = known.get(key)
+    if (found) {
+      if (!found.isTarget) {
+        keywordRows.push({ id: found.id, workspaceId, keyword: found.keyword, isTarget: true, priority: found.priority ?? "medium" })
       }
-      const id = `kw_${crypto.randomUUID()}`
-      await tx.insert(keywords).values({ id, workspaceId, keyword: text, isTarget: true, priority: "medium" })
-      keywordIds.set(key, id)
-      keywordsAdded++
+      keywordIds.set(key, found.id)
+      continue
     }
+    const id = `kw_${crypto.randomUUID()}`
+    keywordRows.push({ id, workspaceId, keyword: text, isTarget: true, priority: "medium" })
+    keywordIds.set(key, id)
+    keywordsAdded++
+  }
 
-    const now = new Date()
-    const values = fresh.map((r) => {
-      const publishedGiven = str(r.values.publishedAt)
-      const status = (str(r.values.status) ?? (publishedGiven ? "published" : "planned")) as ContentStatus
-      const sortOrder = nextSort.get(status) ?? 1
-      nextSort.set(status, sortOrder + 1)
-      const keyword = str(r.values.targetKeyword)
-      const blockedReason = str(r.values.blockedReason)
-      return {
-        id: `content_${crypto.randomUUID()}`,
-        workspaceId,
-        title: r.values.title as string,
-        targetKeyword: keyword,
-        keywordId: keyword ? (keywordIds.get(keyword.toLowerCase()) ?? null) : null,
-        targetUrl: str(r.values.targetUrl),
-        status,
-        kind: str(r.values.kind) ?? "new",
-        sortOrder,
-        blocked: blockedReason !== null && status !== "published",
-        blockedReason: status !== "published" ? blockedReason : null,
-        plannedPublishDate: str(r.values.plannedPublishDate),
-        publishedAt: resolvePublishedAt({ status, provided: publishedGiven ?? undefined, today }),
-        notes: str(r.values.notes),
-        custom: r.custom,
-        createdAt: now,
-        updatedAt: now,
-      }
-    })
-    for (const part of chunks(values, 200)) {
-      await tx.insert(contentItems).values(part)
+  const now = new Date()
+  const values = fresh.map((r) => {
+    const publishedGiven = str(r.values.publishedAt)
+    const status = (str(r.values.status) ?? (publishedGiven ? "published" : "planned")) as ContentStatus
+    const sortOrder = nextSort.get(status) ?? 1
+    nextSort.set(status, sortOrder + 1)
+    const keyword = str(r.values.targetKeyword)
+    const blockedReason = str(r.values.blockedReason)
+    return {
+      id: `content_${crypto.randomUUID()}`,
+      workspaceId,
+      title: r.values.title as string,
+      targetKeyword: keyword,
+      keywordId: keyword ? (keywordIds.get(keyword.toLowerCase()) ?? null) : null,
+      targetUrl: str(r.values.targetUrl),
+      status,
+      kind: str(r.values.kind) ?? "new",
+      sortOrder,
+      blocked: blockedReason !== null && status !== "published",
+      blockedReason: status !== "published" ? blockedReason : null,
+      plannedPublishDate: str(r.values.plannedPublishDate),
+      publishedAt: resolvePublishedAt({ status, provided: publishedGiven ?? undefined, today }),
+      notes: str(r.values.notes),
+      custom: r.custom,
+      createdAt: now,
+      updatedAt: now,
     }
   })
+  // Keywords first (the cards point at them), then the cards, in one atomic step.
+  await runBatch([
+    ...bulkInsert(keywords, keywordRows, { target: [keywords.workspaceId, keywords.keyword], update: ["isTarget", "priority"] }),
+    ...bulkInsert(contentItems, values),
+  ])
 
   if (keywordsAdded) await fillRankingsFromSearchConsole(workspaceId)
   return { added: fresh.length, skippedExisting, keywordsAdded }

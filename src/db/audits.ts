@@ -62,9 +62,9 @@ export async function getAuditSearchData(
     const rows = await db
       .select({
         page: gscPageDaily.page,
-        clicks: sql<number>`sum(${gscPageDaily.clicks})::float8`,
-        impressions: sql<number>`sum(${gscPageDaily.impressions})::float8`,
-        weighted: sql<number>`sum(${gscPageDaily.position} * ${gscPageDaily.impressions})::float8`,
+        clicks: sql<number>`sum(${gscPageDaily.clicks})`,
+        impressions: sql<number>`sum(${gscPageDaily.impressions})`,
+        weighted: sql<number>`sum(${gscPageDaily.position} * ${gscPageDaily.impressions})`,
       })
       .from(gscPageDaily)
       .where(

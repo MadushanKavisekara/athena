@@ -7,6 +7,7 @@ import { eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import { sourceFieldsSchema } from "@/lib/inputSchemas"
 import { db } from "@/db"
+import { runBatch } from "@/db/bulk"
 import {
   workspaces,
   connections,
@@ -116,8 +117,8 @@ export async function createWorkspace(
     status: r.value ? "configured" : "skipped",
     config: r.value ? { [r.key]: r.value } : {},
   }))
-  await db.transaction(async (tx) => {
-    await tx.insert(workspaces).values({
+  await runBatch([
+    db.insert(workspaces).values({
       id,
       ownerEmail: user.email,
       slug,
@@ -125,9 +126,9 @@ export async function createWorkspace(
       ...sources,
       // Setup ran to the end, whatever the person chose to skip along the way.
       onboardingCompletedAt: new Date(),
-    })
-    await tx.insert(connections).values(rows)
-  })
+    }),
+    db.insert(connections).values(rows),
+  ])
 
   const store = await cookies()
   store.set(WORKSPACE_COOKIE, slug, {
@@ -273,7 +274,7 @@ export async function deleteWorkspace(
     .from(keywords)
     .where(eq(keywords.workspaceId, workspaceId))
 
-  await db.transaction((tx) => purgeWorkspace(tx, workspaceId))
+  await purgeWorkspace(workspaceId)
 
   const store = await cookies()
   if (store.get(WORKSPACE_COOKIE)?.value === target.slug) {

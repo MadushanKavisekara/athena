@@ -1,5 +1,5 @@
-import { and, eq, inArray, lte, gte, sql } from "drizzle-orm"
-import { db } from "./index"
+import { and, eq, lte, gte, sql } from "drizzle-orm"
+import { db, inList } from "./index"
 import { fillRankingsFromSearchConsole } from "./keywordPositions"
 import { contentItems, gscQueryDaily, keywords } from "./schema"
 import { CONTENT_STATUSES, type ContentStatus } from "@/lib/constants"
@@ -42,7 +42,7 @@ export async function getTargetKeywords(workspaceId: string) {
       .where(
         and(
           eq(contentItems.workspaceId, workspaceId),
-          inArray(
+          inList(
             contentItems.keywordId,
             rows.map((r) => r.id),
           ),
@@ -93,9 +93,9 @@ async function getSearchSignal(workspaceId: string, terms: string[]) {
   const rows = await db
     .select({
       query: sql<string>`lower(${gscQueryDaily.query})`,
-      clicks: sql<number>`sum(${gscQueryDaily.clicks})::float8`,
-      impressions: sql<number>`sum(${gscQueryDaily.impressions})::float8`,
-      weighted: sql<number>`sum(${gscQueryDaily.position} * ${gscQueryDaily.impressions})::float8`,
+      clicks: sql<number>`sum(${gscQueryDaily.clicks})`,
+      impressions: sql<number>`sum(${gscQueryDaily.impressions})`,
+      weighted: sql<number>`sum(${gscQueryDaily.position} * ${gscQueryDaily.impressions})`,
     })
     .from(gscQueryDaily)
     .where(
@@ -105,7 +105,7 @@ async function getSearchSignal(workspaceId: string, terms: string[]) {
         eq(gscQueryDaily.device, "all"),
         gte(gscQueryDaily.date, from),
         lte(gscQueryDaily.date, to),
-        inArray(sql`lower(${gscQueryDaily.query})`, lowered),
+        inList(sql`lower(${gscQueryDaily.query})`, lowered),
       ),
     )
     .groupBy(sql`lower(${gscQueryDaily.query})`)

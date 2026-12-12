@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { randomBytes, createHmac } from "node:crypto"
-import { readFileSync, readdirSync } from "node:fs"
+import { readdirSync } from "node:fs"
 import module, { syncBuiltinESMExports } from "node:module"
 import { EventEmitter } from "node:events"
 import { PassThrough } from "node:stream"
@@ -11,7 +11,7 @@ import https from "node:https"
 import http from "node:http"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { eq, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import sharp from "sharp"
 import { db, dbReady } from "../src/db"
 import { bootstrapInstance } from "../src/db/bootstrap"
@@ -24,7 +24,7 @@ import { signValue } from "../src/lib/google/crypto"
 import { createOAuthState, readOAuthState } from "../src/lib/google/oauth"
 import { boundedFormData } from "../src/lib/requestBody"
 
-if (process.env.DATABASE_URL !== "pglite://memory") throw new Error("Security tests require the in-process database.")
+if (process.env.DATABASE !== "memory") throw new Error("Security tests require the in-memory database.")
 const testEnv: Record<string, string | undefined> = process.env
 testEnv.NODE_ENV = "test"
 process.env.SESSION_SECRET = randomBytes(32).toString("base64")
@@ -61,24 +61,6 @@ function signedSession(value: unknown) {
 
 async function main() {
   await dbReady
-  await check("ownership migration preserves existing workspaces and scopes legacy settings to the original owner", async () => {
-    const { PGlite } = await import("@electric-sql/pglite")
-    const legacy = new PGlite()
-    try {
-      const files = readdirSync("drizzle").filter((file) => file.endsWith(".sql")).sort()
-      for (const file of files.filter((file) => file < "0008")) await legacy.exec(readFileSync(resolve("drizzle", file), "utf8"))
-      await legacy.exec(`INSERT INTO app_users (email, role) VALUES ('original@example.com', 'owner'), ('collaborator@example.com', 'member');
-        INSERT INTO workspaces (id, name, slug, domain) VALUES ('existing-site', 'Existing site', 'existing', 'example.com');
-        INSERT INTO annotations (id, date, title) VALUES ('existing-event', '2026-01-01', 'Existing event');
-        INSERT INTO settings (key, value) VALUES ('bing_api_key', '"encrypted-test-value"'), ('ai_referrer_patterns', '{}');`)
-      for (const file of files.filter((file) => file >= "0008")) await legacy.exec(readFileSync(resolve("drizzle", file), "utf8"))
-      const { rows } = await legacy.query<{ id: string; owner_email: string }>("SELECT id, owner_email FROM workspaces")
-      assert.deepEqual(rows, [{ id: "existing-site", owner_email: "original@example.com" }])
-      assert.equal((await legacy.query<{ owner_email: string }>("SELECT owner_email FROM annotations")).rows[0].owner_email, "original@example.com")
-      const keys = (await legacy.query<{ key: string }>("SELECT key FROM settings ORDER BY key")).rows.map((row) => row.key)
-      assert.deepEqual(keys, ["ai_referrer_patterns:original@example.com", "bing_api_key:original@example.com"])
-    } finally { await legacy.close() }
-  })
   await check("bootstrap creates only the operator and channel definitions", async () => {
     assert.deepEqual(await bootstrapInstance("owner@example.com"), { created: true })
     assert.equal((await db.select().from(appUsers)).length, 1)
@@ -312,22 +294,6 @@ async function main() {
     process.env.TRUSTED_PROXY_IP_HEADER = "x-real-ip"
     assert.equal(requestClient(new Headers({ "x-real-ip": "8.8.8.8" })), "8.8.8.8")
     delete process.env.TRUSTED_PROXY_IP_HEADER
-  })
-  await check("every public table has RLS and an unprivileged role cannot read or write private data", async () => {
-    const result = await db.execute(sql`select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'`)
-    const tables = Array.isArray(result) ? result : (result as unknown as { rows: { relname: string; relrowsecurity: boolean }[] }).rows
-    assert.ok(tables.length >= 37)
-    for (const table of tables) assert.equal(table.relrowsecurity, true, String(table.relname))
-    await db.execute(sql`CREATE ROLE athena_test_anon NOLOGIN`)
-    await db.execute(sql`GRANT USAGE ON SCHEMA public TO athena_test_anon`)
-    await db.execute(sql`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO athena_test_anon`)
-    await db.execute(sql`SET ROLE athena_test_anon`)
-    try {
-      assert.equal((await db.select().from(appUsers)).length, 0)
-      assert.equal((await db.select().from(connections)).length, 0)
-      assert.equal((await db.select().from(serverRequestLimits)).length, 0)
-      await assert.rejects(db.insert(appUsers).values({ email: "attacker@example.com", role: "owner" }))
-    } finally { await db.execute(sql`RESET ROLE`) }
   })
   await check("Google identities require a verified email and form/import inputs are bounded", async () => {
     const { verifiedGoogleProfileSchema, csvImportSchema, sourceFieldsSchema } = await import("../src/lib/inputSchemas")

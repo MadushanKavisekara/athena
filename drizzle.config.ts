@@ -1,20 +1,13 @@
 import type { Config } from "drizzle-kit"
 
-// drizzle-kit does not read .env.local on its own. Where the variables are
-// already set (CI, a hosting dashboard), the file may be absent.
-try {
-  process.loadEnvFile(".env.local")
-} catch {}
-
 /**
- * Migrations use the session pooler (DIRECT_URL, port 5432), since the
- * transaction pooler the app uses can't run multi-statement migrations safely.
+ * The database is Cloudflare D1 (SQLite). `pnpm db:generate` writes a new
+ * migration into migrations/ from schema.ts; Wrangler applies them
+ * (`pnpm db:migrate` for the live database, `pnpm db:migrate:local` for the
+ * local copy) and records which ones ran.
  */
 export default {
   schema: "./src/db/schema.ts",
-  out: "./drizzle",
-  dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",
-  },
+  out: "./migrations",
+  dialect: "sqlite",
 } satisfies Config

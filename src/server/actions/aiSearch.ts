@@ -1,10 +1,10 @@
 import { z } from "zod"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { requireWorkspaceAccess } from "@/lib/auth/access"
 import { currentUser } from "@/lib/auth/users"
 import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
 import { revalidatePath } from "@/server/request"
-import { db } from "@/db"
+import { db, inList } from "@/db"
 import { keywords } from "@/db/schema"
 import { addTrackedPrompts, getAiCheckSchedule, removeTrackedPrompt, saveAiCheckSchedule } from "@/db/aiTracker"
 import { checkKeywordOverview, checkQuestion, describeAnswers } from "@/lib/ai/checks"
@@ -99,7 +99,7 @@ export async function checkAiOverviews(workspaceId: string, keywordIds: string[]
     const { workspace, scope } = await scopeFor(workspaceId)
     const ids = z.array(z.string().min(1).max(100)).min(1).max(5).parse(keywordIds)
     const rows = await db.select({ id: keywords.id, keyword: keywords.keyword }).from(keywords)
-      .where(and(eq(keywords.workspaceId, workspace.id), inArray(keywords.id, ids)))
+      .where(and(eq(keywords.workspaceId, workspace.id), inList(keywords.id, ids)))
     const outcomes = await Promise.all(rows.map((row) => checkKeywordOverview(scope, workspace, row, approved.parse(approvedMicrosEach))))
     revalidatePath("/keywords", "layout")
     const raised = outcomes.find((o) => !o.ok && "priceMicros" in o)

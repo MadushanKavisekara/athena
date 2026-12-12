@@ -1,5 +1,5 @@
-import { and, eq, inArray } from "drizzle-orm"
-import { db } from "./index"
+import { and, eq } from "drizzle-orm"
+import { db, inList } from "./index"
 import { aiCitations, settings } from "./schema"
 import { AI_PLATFORMS, type AiAnswer, type AiPlatformId } from "../lib/dataforseo/types"
 
@@ -80,7 +80,7 @@ export async function saveAiCheckSchedule(workspaceId: string, patch: Partial<Ai
 /** Workspaces whose weekly AI check is switched on. */
 export async function weeklyAiCheckSites(workspaceIds: string[]) {
   if (workspaceIds.length === 0) return new Map<string, AiCheckSchedule>()
-  const rows = await db.select().from(settings).where(inArray(settings.key, workspaceIds.map(scheduleKey)))
+  const rows = await db.select().from(settings).where(inList(settings.key, workspaceIds.map(scheduleKey)))
   const result = new Map<string, AiCheckSchedule>()
   for (const row of rows) {
     const id = row.key.slice("ai_checks:".length)

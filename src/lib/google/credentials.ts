@@ -58,7 +58,7 @@ export async function saveStoredGoogleCredential(
         email: sql`excluded.email`,
         encryptedTokens: sql`excluded.encrypted_tokens`,
         scopes: sql`excluded.scopes`,
-        updatedAt: sql`now()`,
+        updatedAt: new Date(),
       },
     })
 

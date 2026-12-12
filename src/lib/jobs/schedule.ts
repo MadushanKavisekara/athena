@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only"
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm"
-import { db } from "@/db"
+import { and, eq, isNull, ne, sql } from "drizzle-orm"
+import { db, inList } from "@/db"
 import { appUsers, auditRuns, connections, googleCredentials, indexRuns, seoDataConnections, workspaces } from "@/db/schema"
 import { weeklyAiCheckSites } from "@/db/aiTracker"
 import { runWeeklyAiCheck } from "@/lib/ai/weekly"
@@ -60,13 +60,13 @@ export async function findDueJobs(now = new Date(), workspaceId?: string): Promi
       .select({ workspaceId: connections.workspaceId })
       .from(connections)
       .where(and(
-        inArray(connections.workspaceId, ids),
+        inList(connections.workspaceId, ids),
         eq(connections.provider, "gsc"),
         eq(connections.status, "skipped"),
       )),
     weeklyAiCheckSites(ids),
     db.select({ workspaceId: seoDataConnections.workspaceId, ownerEmail: seoDataConnections.ownerEmail, key: seoDataConnections.encryptedCredentials })
-      .from(seoDataConnections).where(inArray(seoDataConnections.workspaceId, ids)),
+      .from(seoDataConnections).where(inList(seoDataConnections.workspaceId, ids)),
   ])
   const canResearch = new Set(research.filter((r) => r.key).map((r) => `${r.workspaceId}|${r.ownerEmail}`))
   const syncing = new Set(sources.map((s) => s.workspaceId))
@@ -111,12 +111,12 @@ async function lastRuns(
   const rows = await db
     .select({
       workspaceId: table.workspaceId,
-      lastDone: sql<string | null>`max(${table.startedAt}) filter (where ${table.status} = 'done')`,
-      lastStarted: sql<string | null>`max(${table.startedAt})`,
-      running: sql<boolean>`bool_or(${table.status} = 'running' and ${table.startedAt} > now() - interval '2 hours')`,
+      lastDone: sql<number | null>`max(case when ${table.status} = 'done' then ${table.startedAt} end)`,
+      lastStarted: sql<number | null>`max(${table.startedAt})`,
+      running: sql<number>`max(${table.status} = 'running' and ${table.startedAt} > ${Date.now() - 2 * 60 * 60 * 1000})`,
     })
     .from(table)
-    .where(and(inArray(table.workspaceId, ids), filter))
+    .where(and(inList(table.workspaceId, ids), filter))
     .groupBy(table.workspaceId)
   return new Map(rows.map((r) => [r.workspaceId, {
     lastDone: r.lastDone ? new Date(r.lastDone) : null,

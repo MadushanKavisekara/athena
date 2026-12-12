@@ -205,8 +205,6 @@ async function main() {
   await assert.rejects(() => reconcileResearchCharge(scope, unknown.id, 0), /no unresolved/)
   await updateSeoLimit(scope, 0)
   await assert.rejects(() => createResearchQuote(scope, input, 1, connection.revision, account), /exceeds/)
-  const [rls] = await db.select({ count: sql<number>`count(*)::int` }).from(sql`pg_class`).where(sql`relname in ('seo_data_connections', 'seo_research_runs') and relrowsecurity = true`)
-  assert.equal(rls.count, 2)
   await saveSeoConnection(otherUser, credentials, account, 1000)
   const otherConnection = (await getSeoConnection(otherUser))!
   const simultaneousA = await createResearchQuote(otherUser, input, 1000, otherConnection.revision, account)

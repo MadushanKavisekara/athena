@@ -121,7 +121,8 @@ async function main() {
 
   await clean()
   console.log(`\n${passed} passed, ${failed} failed`)
-  if (failed) process.exit(1)
+  // The database stand-in keeps the process open, so leave explicitly.
+  process.exit(failed ? 1 : 0)
 }
 
 main().catch(async (error) => {

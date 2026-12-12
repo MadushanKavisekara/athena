@@ -4,6 +4,7 @@ import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
 import { revalidatePath } from "@/server/request"
 import { and, eq } from "drizzle-orm"
 import { db } from "@/db"
+import { bulkInsert, runBatch } from "@/db/bulk"
 import { bingAiImports, bingAiRows, workspaces } from "@/db/schema"
 import { parseBingAiCsv } from "@/lib/bingAi"
 import type { ActionResult } from "./metrics"
@@ -36,20 +37,17 @@ export async function importBingAiReport(
   if (!parsed.ok) return parsed
 
   const id = `bingai_${crypto.randomUUID()}`
-  await db.transaction(async (tx) => {
-    await tx.insert(bingAiImports).values({
+  await runBatch([
+    db.insert(bingAiImports).values({
       id,
       workspaceId,
       filename: file.name,
       mode: parsed.mode,
       periodFrom,
       periodTo,
-    })
-    const values = parsed.rows.map((r) => ({ importId: id, ...r }))
-    for (let i = 0; i < values.length; i += 200) {
-      await tx.insert(bingAiRows).values(values.slice(i, i + 200))
-    }
-  })
+    }),
+    ...bulkInsert(bingAiRows, parsed.rows.map((r) => ({ importId: id, ...r }))),
+  ])
 
   revalidatePath("/ai-search")
   return { ok: true, message: `Imported ${parsed.rows.length} rows.` }
