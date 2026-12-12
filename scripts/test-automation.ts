@@ -13,7 +13,6 @@ import {
   auditRuns,
   connections,
   googleCredentials,
-  gscQueryDaily,
   indexRuns,
   keywordRankings,
   appUsers,
@@ -22,6 +21,8 @@ import {
   workspaces,
 } from "../src/db/schema"
 import { fillRankingsFromSearchConsole, upsertManualKeywordPosition } from "../src/db/keywordPositions"
+import { setSearchConsoleStandIn } from "../src/lib/searchDetail"
+import { fakeSearchConsole, type FakeSearchRow } from "../src/lib/searchStandIn"
 import { getNotifications, notify, resolveNotification } from "../src/db/notifications"
 import { findDueJobs } from "../src/lib/jobs/schedule"
 import { dueSources, syncSources } from "../src/lib/sync/syncAll"
@@ -49,17 +50,16 @@ async function main() {
     { id: "kw_a", workspaceId: ws, keyword: "Design Subscription", isTarget: true },
     { id: "kw_b", workspaceId: ws, keyword: "logo design" },
   ])
-  const day = (date: string, query: string, position: number) => ({
-    workspaceId: ws, date, query, impressions: 10, clicks: 1, position,
-  })
-  await db.insert(gscQueryDaily).values([
+  // What Search Console answers, instead of asking Google.
+  const day = (date: string, query: string, position: number): FakeSearchRow => ({ date, query, impressions: 10, clicks: 1, position })
+  const searches: FakeSearchRow[] = [
     day("2026-09-01", "design subscription", 8.4),
     day("2026-09-02", "design subscription", 7.9),
     day("2026-09-03", "design subscription", 7.1),
     day("2026-09-01", "logo design", 22),
     day("2026-09-01", "unrelated search", 3),
-    { ...day("2026-09-01", "design subscription", 2), country: "lka" },
-  ])
+  ]
+  setSearchConsoleStandIn(() => fakeSearchConsole(searches))
 
   await check("positions fill in from Search Console for the exact search term, ignoring case", async () => {
     await fillRankingsFromSearchConsole(ws)
@@ -67,7 +67,7 @@ async function main() {
     assert.equal(a.size, 3)
     assert.equal(a.get("2026-09-02")?.position, 7.9)
     assert.equal(a.get("2026-09-02")?.source, "gsc")
-    assert.equal(a.get("2026-09-01")?.position, 8.4, "country rows are not used")
+    assert.equal(a.get("2026-09-01")?.position, 8.4)
     assert.equal((await rankings("kw_b")).get("2026-09-01")?.position, 22)
   })
 
@@ -85,8 +85,7 @@ async function main() {
   })
 
   await check("a revised day from Google replaces the earlier automatic position", async () => {
-    await db.update(gscQueryDaily).set({ position: 6.5 })
-      .where(and(eq(gscQueryDaily.query, "design subscription"), eq(gscQueryDaily.date, "2026-09-01"), eq(gscQueryDaily.country, "all")))
+    searches[0] = day("2026-09-01", "design subscription", 6.5)
     await fillRankingsFromSearchConsole(ws, { from: "2026-09-01", to: "2026-09-01" })
     assert.equal((await rankings("kw_a")).get("2026-09-01")?.position, 6.5)
   })

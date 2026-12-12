@@ -1,7 +1,8 @@
-import { and, eq, inArray, lte, gte, sql } from "drizzle-orm"
-import { db } from "./index"
+import { and, eq, sql } from "drizzle-orm"
+import { db, inList } from "./index"
+import { googleRows } from "@/lib/searchDetail"
 import { fillRankingsFromSearchConsole } from "./keywordPositions"
-import { contentItems, gscQueryDaily, keywords } from "./schema"
+import { contentItems, keywords } from "./schema"
 import { CONTENT_STATUSES, type ContentStatus } from "@/lib/constants"
 import { subDays } from "date-fns"
 import { fromISO, toISO } from "@/lib/dates"
@@ -42,7 +43,7 @@ export async function getTargetKeywords(workspaceId: string) {
       .where(
         and(
           eq(contentItems.workspaceId, workspaceId),
-          inArray(
+          inList(
             contentItems.keywordId,
             rows.map((r) => r.id),
           ),
@@ -78,46 +79,25 @@ export type SearchSignal = {
   position: number
 }
 
+/** The last 28 days of Google searches for each target, matched ignoring case. */
 async function getSearchSignal(workspaceId: string, terms: string[]) {
   const result = new Map<string, SearchSignal>()
-  const [latest] = await db
-    .select({ date: sql<string | null>`max(${gscQueryDaily.date})` })
-    .from(gscQueryDaily)
-    .where(eq(gscQueryDaily.workspaceId, workspaceId))
-  if (!latest?.date) return result
-
-  const to = latest.date
-  const from = toISO(subDays(fromISO(to), 27))
-  const lowered = terms.map((t) => t.toLowerCase())
-
-  const rows = await db
-    .select({
-      query: sql<string>`lower(${gscQueryDaily.query})`,
-      clicks: sql<number>`sum(${gscQueryDaily.clicks})::float8`,
-      impressions: sql<number>`sum(${gscQueryDaily.impressions})::float8`,
-      weighted: sql<number>`sum(${gscQueryDaily.position} * ${gscQueryDaily.impressions})::float8`,
-    })
-    .from(gscQueryDaily)
-    .where(
-      and(
-        eq(gscQueryDaily.workspaceId, workspaceId),
-        eq(gscQueryDaily.country, "all"),
-        eq(gscQueryDaily.device, "all"),
-        gte(gscQueryDaily.date, from),
-        lte(gscQueryDaily.date, to),
-        inArray(sql`lower(${gscQueryDaily.query})`, lowered),
-      ),
-    )
-    .groupBy(sql`lower(${gscQueryDaily.query})`)
-
-  for (const row of rows) {
-    const impressions = Number(row.impressions)
-    if (!impressions) continue
-    result.set(row.query, {
-      clicks: Number(row.clicks),
-      impressions,
-      position: Number(row.weighted) / impressions,
-    })
+  const wanted = new Set(terms.map((t) => t.toLowerCase()))
+  // Search Console's final figures run about three days behind.
+  const to = toISO(subDays(new Date(), 3))
+  const searches = await googleRows(workspaceId, "query", { from: toISO(subDays(fromISO(to), 27)), to }, 25_000)
+  const totals = new Map<string, { clicks: number; impressions: number; weighted: number }>()
+  for (const row of searches) {
+    const key = row.key.toLowerCase()
+    if (!wanted.has(key) || !row.impressions) continue
+    const total = totals.get(key) ?? { clicks: 0, impressions: 0, weighted: 0 }
+    total.clicks += row.clicks
+    total.impressions += row.impressions
+    total.weighted += row.position * row.impressions
+    totals.set(key, total)
+  }
+  for (const [key, t] of totals) {
+    result.set(key, { clicks: t.clicks, impressions: t.impressions, position: t.weighted / t.impressions })
   }
   return result
 }

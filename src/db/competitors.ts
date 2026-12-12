@@ -1,17 +1,17 @@
 import "@tanstack/react-start/server-only"
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { subDays } from "date-fns"
-import { db } from "./index"
+import { db, inList } from "./index"
 import {
   aiCitations,
   competitorKeywords,
   competitorSnapshots,
   competitors,
-  gscQueryDaily,
   keywordRankings,
   keywords,
 } from "./schema"
-import { toISO } from "@/lib/dates"
+import { fromISO, toISO } from "@/lib/dates"
+import { googleRows } from "@/lib/searchDetail"
 
 /** Positions past this are "not ranking" for comparison purposes. */
 const RANKING_LIMIT = 100
@@ -29,7 +29,7 @@ export async function getCompetitorCards(workspaceId: string) {
   const snapshots = await db
     .select()
     .from(competitorSnapshots)
-    .where(inArray(competitorSnapshots.competitorId, list.map((c) => c.id)))
+    .where(inList(competitorSnapshots.competitorId, list.map((c) => c.id)))
     .orderBy(desc(competitorSnapshots.date))
 
   const latestIds = list
@@ -37,9 +37,9 @@ export async function getCompetitorCards(workspaceId: string) {
     .filter((id): id is string => Boolean(id))
   const topTen = latestIds.length
     ? await db
-        .select({ snapshotId: competitorKeywords.snapshotId, n: sql<number>`count(*)::int` })
+        .select({ snapshotId: competitorKeywords.snapshotId, n: sql<number>`count(*)` })
         .from(competitorKeywords)
-        .where(and(inArray(competitorKeywords.snapshotId, latestIds), sql`${competitorKeywords.position} <= 10`))
+        .where(and(inList(competitorKeywords.snapshotId, latestIds), sql`${competitorKeywords.position} <= 10`))
         .groupBy(competitorKeywords.snapshotId)
     : []
 
@@ -79,8 +79,8 @@ export async function getOwnSummary(workspaceId: string) {
   if (!latest?.date) return null
   const [row] = await db
     .select({
-      n: sql<number>`count(*)::int`,
-      top: sql<number>`sum(case when ${keywordRankings.position} <= 10 then 1 else 0 end)::float8`,
+      n: sql<number>`count(*)`,
+      top: sql<number>`sum(case when ${keywordRankings.position} <= 10 then 1 else 0 end)`,
     })
     .from(keywordRankings)
     .innerJoin(keywords, eq(keywords.id, keywordRankings.keywordId))
@@ -116,7 +116,7 @@ export async function getKeywordComparison(workspaceId: string, cards: Competito
   const theirs = await db
     .select()
     .from(competitorKeywords)
-    .where(inArray(competitorKeywords.snapshotId, latestIds))
+    .where(inList(competitorKeywords.snapshotId, latestIds))
 
   const rows = new Map<string, ComparisonRow>()
   for (const k of theirs) {
@@ -164,27 +164,14 @@ export async function getKeywordComparison(workspaceId: string, cards: Competito
 
   // Search Console fills in what your own files don't cover.
   const missing = [...rows.entries()].filter(([, r]) => !r.you).map(([k]) => k)
-  const since = toISO(subDays(new Date(), 28))
-  for (let i = 0; i < missing.length; i += 500) {
-    const chunk = missing.slice(i, i + 500)
-    const found = await db
-      .select({
-        query: sql<string>`lower(${gscQueryDaily.query})`,
-        impressions: sql<number>`sum(${gscQueryDaily.impressions})::float8`,
-        weighted: sql<number>`sum(${gscQueryDaily.position} * ${gscQueryDaily.impressions})::float8`,
-        date: sql<string>`max(${gscQueryDaily.date})`,
-      })
-      .from(gscQueryDaily)
-      .where(and(
-        eq(gscQueryDaily.workspaceId, workspaceId),
-        gte(gscQueryDaily.date, since),
-        inArray(sql`lower(${gscQueryDaily.query})`, chunk),
-      ))
-      .groupBy(sql`lower(${gscQueryDaily.query})`)
-    for (const f of found) {
-      const row = rows.get(f.query)
-      if (!row || !f.impressions) continue
-      row.you = { position: Number(f.weighted) / Number(f.impressions), source: "gsc", date: f.date }
+  if (missing.length) {
+    const to = toISO(subDays(new Date(), 3))
+    const range = { from: toISO(subDays(fromISO(to), 28)), to }
+    const searches = await googleRows(workspaceId, "query", range, 25_000)
+    for (const f of searches) {
+      const row = rows.get(f.key.toLowerCase())
+      if (!row || row.you || !f.impressions) continue
+      row.you = { position: f.position, source: "gsc", date: range.to }
     }
   }
 

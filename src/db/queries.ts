@@ -1,13 +1,11 @@
 import "@tanstack/react-start/server-only"
 import { requireUser } from "@/lib/auth/access"
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm"
-import { db } from "./index"
+import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm"
+import { db, inList } from "./index"
 import {
   workspaces,
   connections,
   metricDaily,
-  gscQueryDaily,
-  gscPageDaily,
   aiReferralDaily,
   keywords,
   keywordRankings,
@@ -221,87 +219,6 @@ export async function getManualMetricEntries(workspaceId: string, limit = 30) {
 /* Search Console breakdowns                                           */
 /* ------------------------------------------------------------------ */
 
-async function aggregateDimension(
-  table: typeof gscQueryDaily | typeof gscPageDaily,
-  dimension: "query" | "page",
-  workspaceId: string,
-  range: DateRange,
-  limit: number,
-) {
-  const col = dimension === "query" ? gscQueryDaily.query : gscPageDaily.page
-  const rows = await db
-    .select({
-      key: col,
-      clicks: sql<number>`sum(${table.clicks})::float8`,
-      impressions: sql<number>`sum(${table.impressions})::float8`,
-      // Impression-weighted, matching how Search Console reports it.
-      weighted: sql<number>`sum(${table.position} * ${table.impressions})::float8`,
-    })
-    .from(table)
-    .where(
-      and(
-        eq(table.workspaceId, workspaceId),
-        gte(table.date, range.from),
-        lte(table.date, range.to),
-      ),
-    )
-    .groupBy(col)
-    .orderBy(desc(sql`sum(${table.clicks})`))
-    .limit(limit)
-
-  return rows.map((r) => ({
-    key: r.key as string,
-    clicks: Number(r.clicks ?? 0),
-    impressions: Number(r.impressions ?? 0),
-    ctr: r.impressions ? Number(r.clicks) / Number(r.impressions) : 0,
-    position: r.impressions ? Number(r.weighted) / Number(r.impressions) : 0,
-  }))
-}
-
-/** Top rows for the window, each carrying its change vs the comparison window. */
-export async function getDimensionWithChange(
-  dimension: "query" | "page",
-  workspaceId: string,
-  range: DateRange,
-  compare: DateRange,
-  limit = 100,
-) {
-  const table = dimension === "query" ? gscQueryDaily : gscPageDaily
-  const [current, previous] = await Promise.all([
-    aggregateDimension(table, dimension, workspaceId, range, limit),
-    aggregateDimension(table, dimension, workspaceId, compare, limit * 3),
-  ])
-  const prevByKey = new Map(previous.map((r) => [r.key, r]))
-
-  return current.map((row) => {
-    const prev = prevByKey.get(row.key)
-    return {
-      ...row,
-      prevClicks: prev?.clicks ?? 0,
-      clicksChange: row.clicks - (prev?.clicks ?? 0),
-      prevPosition: prev?.position ?? null,
-      // Negative = moved up the page, which is an improvement.
-      positionChange: prev ? row.position - prev.position : null,
-    }
-  })
-}
-
-/**
- * Positions 11-20: already ranking, not yet getting clicks. The single
- * highest-leverage report in day-to-day SEO work.
- */
-export async function getStrikingDistance(
-  workspaceId: string,
-  range: DateRange,
-  limit = 50,
-) {
-  const rows = await aggregateDimension(gscQueryDaily, "query", workspaceId, range, 1000)
-  return rows
-    .filter((r) => r.position >= 8 && r.position <= 20 && r.impressions > 0)
-    .sort((a, b) => b.impressions - a.impressions)
-    .slice(0, limit)
-}
-
 /* ------------------------------------------------------------------ */
 /* AI search                                                           */
 /* ------------------------------------------------------------------ */
@@ -310,9 +227,9 @@ export async function getAiBreakdown(workspaceId: string, range: DateRange) {
   const rows = await db
     .select({
       aiSource: aiReferralDaily.aiSource,
-      sessions: sql<number>`sum(${aiReferralDaily.sessions})::float8`,
-      engaged: sql<number>`sum(${aiReferralDaily.engagedSessions})::float8`,
-      conversions: sql<number>`sum(${aiReferralDaily.conversions})::float8`,
+      sessions: sql<number>`sum(${aiReferralDaily.sessions})`,
+      engaged: sql<number>`sum(${aiReferralDaily.engagedSessions})`,
+      conversions: sql<number>`sum(${aiReferralDaily.conversions})`,
     })
     .from(aiReferralDaily)
     .where(
@@ -383,7 +300,7 @@ export async function getKeywordsWithRankings(workspaceId: string, range: DateRa
     .from(keywordRankings)
     .where(
       and(
-        inArray(
+        inList(
           keywordRankings.keywordId,
           kws.map((k) => k.id),
         ),

@@ -1,9 +1,9 @@
-import { dbReady } from "../src/db"
+import { closeDb, dbReady } from "../src/db"
 import { bootstrapInstance } from "../src/db/bootstrap"
 import { appOrigin } from "../src/lib/appOrigin"
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL to your own database first.")
+  // DATABASE=remote for the live D1 database (after `wrangler login`); local otherwise.
   const email = process.argv[2]
   if (!email) throw new Error("Usage: pnpm db:bootstrap your-google-email@example.com")
   appOrigin()
@@ -14,9 +14,10 @@ async function main() {
   await dbReady
   const result = await bootstrapInstance(email)
   console.log(result.created ? "Owner created. Sign in and create your first workspace." : "Owner already configured.")
+  await closeDb()
 }
 
 main().then(() => process.exit(0)).catch(() => {
-  console.error("Setup failed. Check your own database, keys, and owner email. Bootstrap never replaces an existing owner.")
+  console.error("Setup failed. Check your database (run its migrations first), keys, and owner email. Bootstrap never replaces an existing owner.")
   process.exit(1)
 })

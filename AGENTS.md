@@ -1,7 +1,8 @@
 # Working in this repo
 
-TanStack Start (Vite) · React 19 · Tailwind v4 · Drizzle + Postgres (Supabase),
-hosted on Cloudflare Workers (free plan), reaching Supabase through Hyperdrive.
+TanStack Start (Vite) · React 19 · Tailwind v4 · Drizzle + Cloudflare D1
+(SQLite), hosted on Cloudflare Workers (the free plan), with the morning
+jobs on GitHub Actions.
 Read [README.md](README.md) first for the app overview, then
 [docs/architecture.md](docs/architecture.md) for the data model everything else
 follows from.
@@ -12,6 +13,15 @@ follows from.
 insert into `metric_daily` directly. That function enforces the source-priority
 rule (manual outranks CSV outranks API), and bypassing it means a sync can
 silently destroy a number someone entered by hand.
+
+**Search terms and pages are never stored.** Athena keeps daily totals in
+`metric_daily`, AI referral detail, tracked keywords' ranking history and what
+people type or upload. Search terms and pages are asked of Search Console and
+Bing when a page needs them, through `src/lib/searchDetail.ts` (`googleRows()`,
+`bingRows()`, `getDimensionWithChange()`, `siteSearchConsole()`). Only add a
+stored table for data that can't be fetched again. Tests use the stand-in
+from `src/lib/searchStandIn.ts` (`setSearchConsoleStandIn()` with
+`fakeSearchConsole()`), never Google.
 
 **Never average a CTR or an average position.** CTR is recomputed from summed
 clicks and impressions; position is impression-weighted. `aggregate()` in
@@ -66,24 +76,31 @@ content below does not already state.
 **Never write an em-dash in copy or comments.** Use a comma, a colon, a full
 stop, or parentheses. This applies to UI strings, code comments and docs alike.
 
-**`.env.local` points at the live Supabase data.** Tests run against an
-in-process Postgres (`DATABASE_URL=pglite://memory`, set in the `test:*`
-scripts) and refuse anything else. Never run ad-hoc writes against
-`DATABASE_URL` to try something out.
+**Scripts pick their database with `DATABASE`.** `memory` is a fresh
+database with the migrations applied (set in the `test:*` scripts, which
+refuse anything else), `local` (the default) is the copy in `.wrangler/state`
+that `pnpm dev` also uses, and `remote` is the live D1 database. Never run
+ad-hoc writes with `DATABASE=remote` to try something out.
 
 **Schema changes are migrations.** Edit `schema.ts`, run `pnpm db:generate`,
-read the SQL, then `pnpm db:migrate`. Never `drizzle-kit push`. A new table
-also needs `ENABLE ROW LEVEL SECURITY` in its migration, or Supabase's public
-API can read it.
+read the SQL in `migrations/`, then `pnpm db:migrate:local` (and
+`pnpm db:migrate` for the live database). Never `drizzle-kit push`. The schema
+is SQLite: timestamps are stored as milliseconds, booleans as 0/1 and JSON as
+text.
 
-**Postgres `sum()` and `count()` come back as strings.** Cast in SQL
-(`::float8`, `::int`), as the existing queries do.
+**D1 has no open-ended transactions and a 100-value limit per statement.**
+Saves that must land together go through `runBatch()` in `src/db/bulk.ts` (one
+atomic D1 batch). Large inserts use `bulkInsert()`, which sends the rows as
+one JSON value, and long `IN` lists use `inList()` from `src/db/index.ts`
+instead of drizzle's `inArray()`. A Worker invocation also stops at about
+1,000 statements, so never insert or update row by row in a loop.
 
 **Everything is behind sign-in.** `src/server/gate.ts` (run for every request
 by `src/start.ts`) lets through only `/login`,
 the login callback and the cron route (which checks `CRON_SECRET`).
 Under `pnpm dev` on localhost, `DEV_AUTH_EMAIL` in `.env.local` skips Google
-sign-in and acts as that account (it must be on the People list). It never
+sign-in and acts as that account (it must be on the People list of the local
+copy, so run `pnpm db:bootstrap` with it first). It never
 applies to a production build. Use it to check pages yourself instead of asking
 for a sign-in.
 
@@ -99,19 +116,30 @@ for a sign-in.
   or it flattens into the baseline.
 - Every page sets a `pendingComponent` using `<PageSkeleton>`, shaped like the
   page and carrying its real title.
-- Database connections are per request on Cloudflare (Workers can't share
-  one between requests): `db` in `src/db/index.ts` opens one through
-  Hyperdrive on first use and closes it after the response. Hyperdrive's query
-  cache is off, so a save shows at once. Terminal scripts keep one shared
-  client with `max_pipeline: 0` (Supabase's transaction pooler stalls
-  without it) and a second client for transactions with `max_pipeline: 1`.
+- The database is the D1 binding `DB` in `wrangler.jsonc`. `src/start.ts`
+  opens a D1 session for each request, so reads can come from the copy
+  nearest the visitor, and keeps a bookmark cookie (`athena_db`) so a visitor
+  always sees their own saves. Terminal scripts and tests reach D1 through
+  Wrangler's platform proxy (`scripts/lib/scriptDatabase.mjs`) and must await
+  `dbReady` first.
 - Google calls go through `src/lib/google/api.ts`, a small fetch client with
   the googleapis call shapes. The googleapis packages are far too large for a
   Worker. Node-only packages (`playwright-core`, `sharp`) never belong in
   `src/` code that a page or action reaches.
 - The free plan cuts long work short, so the morning jobs (daily sync, weekly
-  audit and index check) run from GitHub Actions (`scripts/run-jobs.ts`,
-  `.github/workflows/morning-jobs.yml`).
+  audit and index check) run from GitHub Actions: `scripts/run-jobs.ts`
+  (`pnpm jobs:run`) with `DATABASE=remote`, from
+  `.github/workflows/morning-jobs.yml` (daily at 00:45 UTC) and
+  `first-updates.yml` (hourly, first updates of newly connected websites).
+- Search terms and pages that a page loads after it opens (the Overview's Top
+  queries card, Organic Search's tables in a plain view) come through
+  `src/server/actions/searchDetail.ts`. The browser keeps a copy in IndexedDB
+  until the end of the UTC day (`useBrowserCached()` in
+  `src/lib/browserCache.ts`), and signing out clears it.
+- Per-minute request limits use the Workers Rate Limiting bindings
+  (`RATE_20` to `RATE_300`) in `src/lib/requestLimits.ts`, with no database
+  trip. Longer windows (sign-in attempts, uploads, jobs) use the
+  `server_request_limits` table.
 - PostHog calls go through `src/lib/posthog/api.ts`. Only the US and EU cloud
   hosts are allowed, so a saved setting can never point the server elsewhere.
 

@@ -17,8 +17,8 @@ import {
   getAnnotations,
   getBacklinkSeries,
   getAiBreakdown,
-  getDimensionWithChange,
 } from "@/db/queries"
+import { getDimensionWithChange } from "@/lib/searchDetail"
 import { getContentItems, getPublishedCount } from "@/db/outcomes"
 
 /** What a website with no numbers at all needs next, or null once it has some. */
@@ -48,7 +48,10 @@ const KEYS = [
  * signed-in Overview and by the read-only share page, so both always
  * show the same numbers.
  */
-export async function buildOverview(workspace: Workspace, params: SearchParams) {
+export async function buildOverview(workspace: Workspace, params: SearchParams, options: { searchDetail?: boolean } = {}) {
+    // The signed-in Overview loads top searches from the browser's copy
+    // instead (the card asks for them), so the page isn't held up by Google.
+    const searchDetail = options.searchDetail ?? true
     const filters = resolveFilters(params)
 
     const [
@@ -74,9 +77,9 @@ export async function buildOverview(workspace: Workspace, params: SearchParams) 
       getBacklinkSeries(workspace.id, filters.compare),
       setupState(workspace),
       getAiBreakdown(workspace.id, filters.range),
-      getDimensionWithChange("query", workspace.id, filters.range, filters.compare, 5),
+      searchDetail ? getDimensionWithChange("query", workspace.id, filters.range, filters.compare, 5) : null,
       getContentItems(workspace.id),
-      getDimensionWithChange("page", workspace.id, filters.range, filters.compare, 5),
+      searchDetail ? getDimensionWithChange("page", workspace.id, filters.range, filters.compare, 5) : null,
     ])
 
     const totals = Object.fromEntries(KEYS.map((k) => [k, aggregate(current, k)]))
@@ -153,8 +156,8 @@ export async function buildOverview(workspace: Workspace, params: SearchParams) 
       backlinkBefore: backlinksPrevious.at(-1) ?? null,
       backlinkSparkline: backlinksCurrent.map((snapshot) => snapshot.totalBacklinks),
       aiBySource: aiBySource.filter((r) => r.sessions > 0),
-      topQueries: topQueries.map(toTopRow),
-      topPages: topPages.map(toTopRow),
+      topQueries: topQueries?.map(toTopRow) ?? null,
+      topPages: topPages?.map(toTopRow) ?? null,
       inProgress: contentItems
         .filter((item) => item.status !== "published")
         .map((item) => ({

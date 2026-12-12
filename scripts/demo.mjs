@@ -5,14 +5,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import EmbeddedPostgres from "embedded-postgres"
-import postgres from "postgres"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const directory = join(root, ".local", "demo")
-const databaseDir = join(directory, "pgdata")
+// The demo's own local D1 database, apart from the one `pnpm dev` uses.
+const stateDir = join(directory, "state")
 const appPort = 3200
-const databasePort = 5546
 
 async function checkPort(port) {
   const server = createServer()
@@ -24,7 +22,6 @@ async function checkPort(port) {
 }
 
 await checkPort(appPort)
-await checkPort(databasePort)
 mkdirSync(directory, { recursive: true })
 const secretsPath = join(directory, "secrets.json")
 if (!existsSync(secretsPath)) {
@@ -34,12 +31,11 @@ if (!existsSync(secretsPath)) {
   }), { mode: 0o600 })
 }
 const secrets = JSON.parse(readFileSync(secretsPath, "utf8"))
-// A throwaway local database, so its password is the embedded default.
-const databaseUrl = Object.assign(new URL(`postgres://127.0.0.1:${databasePort}/postgres`), { username: "postgres", password: "postgres" }).href
 const env = {
   ...process.env,
-  DATABASE_URL: databaseUrl,
-  DIRECT_URL: databaseUrl,
+  DATABASE: "local",
+  WRANGLER_HIDE_BANNER: "true",
+  ATHENA_STATE_DIR: stateDir,
   APP_URL: `http://localhost:${appPort}`,
   DEV_AUTH_EMAIL: "alex@brightpath.io",
   OAUTH_TOKEN_ENCRYPTION_KEY: secrets.encryptionKey,
@@ -47,46 +43,36 @@ const env = {
   HIDE_DEV_BADGE: "1",
 }
 
-const pg = new EmbeddedPostgres({
-  databaseDir, user: "postgres", password: "postgres", port: databasePort,
-  persistent: true, postgresFlags: ["-h", "127.0.0.1"],
-  onLog: () => {},
-})
 let child
 let stopping = false
 async function stop() {
   if (stopping) return
   stopping = true
   child?.kill("SIGTERM")
-  await pg.stop()
 }
 process.on("SIGINT", () => void stop())
 process.on("SIGTERM", () => void stop())
 
-async function run(args) {
+async function run(args, capture = false) {
   if (stopping) throw new Error("Demo stopped.")
+  let output = ""
   const code = await new Promise((resolve, reject) => {
-    child = spawn("pnpm", args, { cwd: root, env, stdio: "inherit" })
+    child = spawn("pnpm", args, { cwd: root, env, stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit" })
+    child.stdout?.on("data", (chunk) => { output += chunk })
     child.once("error", reject)
     child.once("exit", resolve)
   })
   child = undefined
   if (code !== 0 && !stopping) throw new Error(`Demo command failed: pnpm ${args.join(" ")}`)
+  return output
 }
 
 try {
-  if (!existsSync(join(databaseDir, "PG_VERSION"))) await pg.initialise()
-  await pg.start()
-  await run(["db:migrate"])
+  const wrangler = ["exec", "wrangler", "d1"]
+  await run([...wrangler, "migrations", "apply", "athena", "--local", "--persist-to", stateDir])
   await run(["exec", "tsx", "--import", "./scripts/server-cli.mjs", "scripts/bootstrap.ts", env.DEV_AUTH_EMAIL])
-  const sql = postgres(databaseUrl, { max: 1 })
-  let empty
-  try {
-    const [row] = await sql`select count(*)::int as count from workspaces`
-    empty = row.count === 0
-  } finally {
-    await sql.end()
-  }
+  const counted = await run([...wrangler, "execute", "athena", "--local", "--persist-to", stateDir, "--json", "--command", "select count(*) as count from workspaces"], true)
+  const empty = JSON.parse(counted)[0].results[0].count === 0
   if (empty) await run(["exec", "tsx", "--import", "./scripts/server-cli.mjs", "scripts/seed.ts"])
   console.log(`\nAthena demo: http://localhost:${appPort}\nSample data is saved in .local/demo.\n`)
   await run(["dev", "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"])

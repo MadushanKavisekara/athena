@@ -22,6 +22,7 @@ import * as performanceActions from "./performance"
 import * as posthogActions from "./posthog"
 import * as profileActions from "./profile"
 import * as researchActions from "./research"
+import * as searchDetailActions from "./searchDetail"
 import * as settingsActions from "./settings"
 import * as sidebarActions from "./sidebar"
 import * as syncActions from "./sync"
@@ -52,6 +53,7 @@ export const actionModules: Record<string, Record<string, unknown>> = {
   "posthog": posthogActions,
   "profile": profileActions,
   "research": researchActions,
+  "searchDetail": searchDetailActions,
   "settings": settingsActions,
   "sidebar": sidebarActions,
   "sync": syncActions,

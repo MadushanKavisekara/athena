@@ -10,7 +10,7 @@ assistants, and the day-to-day SEO work into one place, for people running
 their own websites.
 
 Use it free at [app.athenaco.site](https://app.athenaco.site), or run your own
-copy on Cloudflare and Postgres. Each website gets a private workspace.
+copy on Cloudflare's free plan. Each website gets a private workspace.
 
 ![The Overview page: search clicks, impressions, CTR, position, AI sessions and traffic by channel](docs/screenshots/overview.png)
 
@@ -50,14 +50,13 @@ See the [app guide](docs/using-athena.md) for details.
 
 ## Run locally
 
-Copy [`.env.example`](.env.example) to `.env.local` and configure your own
-database and fresh secrets using the [self-hosting guide](docs/self-hosting.md).
-Then run:
+Copy [`.env.example`](.env.example) to `.env.local` and fill in fresh secrets
+using the [self-hosting guide](docs/self-hosting.md). Then run:
 
 ```bash
 pnpm install
-pnpm db:migrate
-pnpm db:bootstrap your-google-email@example.com
+pnpm db:migrate:local
+DATABASE=local pnpm db:bootstrap your-google-email@example.com
 pnpm dev
 ```
 
@@ -66,8 +65,9 @@ is optional. Users can only access their own workspaces. The installation owner
 decides who can sign up in Settings, People and sign-up. See
 [sign-up and access](docs/sign-up-and-access.md).
 
-You need Node.js 22.15 or later, pnpm 10 and a Postgres database (Supabase
-works well). Tests need none of that: they run against an in-process Postgres.
+You need Node.js 22.15 or later and pnpm 10. The app runs locally on a copy
+of its Cloudflare D1 database, so no database server or Cloudflare account is
+needed to try it. Tests use a fresh in-memory database of their own.
 
 For product screenshots, run `pnpm demo` to open the app with fictional data
 at http://localhost:3200. See the [demo guide](docs/demo.md).
@@ -76,7 +76,7 @@ at http://localhost:3200. See the [demo guide](docs/demo.md).
 
 - [Local development](docs/development.md): setup, migrations, commands and tests.
 - [Data integrations](docs/integrations.md): Google, PostHog, Bing and DataForSEO connections.
-- [Deployment](docs/deployment.md): Cloudflare Workers, Supabase and production settings.
+- [Deployment](docs/deployment.md): Cloudflare Workers, D1, the morning jobs and production settings.
 - [Architecture](docs/architecture.md): the data model and repository layout.
 - [Self-hosting](docs/self-hosting.md): run your own copy from scratch.
 

@@ -14,7 +14,7 @@ const loadOverview = createServerFn()
     await requireUser()
     const { workspace } = await getActiveWorkspace()
     if (!workspace) return null
-    return buildOverview(workspace, params)
+    return buildOverview(workspace, params, { searchDetail: false })
   })
 
 export type OverviewPageData = Awaited<ReturnType<typeof loadOverview>>

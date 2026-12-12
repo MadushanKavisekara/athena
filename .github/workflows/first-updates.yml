@@ -23,14 +23,19 @@ jobs:
       - name: Any website waiting?
         id: check
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The D1 database in wrangler.jsonc.
+          DATABASE_ID: eb3f2083-0670-4c40-94bc-b6bd0ea56c61
         run: |
-          waiting=$(psql "$DATABASE_URL" -tAc "
-            select count(*) from workspaces w
+          query='select count(*) as waiting from workspaces w
             join app_users u on u.email = w.owner_email and u.active
             where not w.is_sample
               and (w.gsc_property is not null or w.ga4_property_id is not null or w.bing_site_url is not null)
-              and not exists (select 1 from sync_runs r where r.workspace_id = w.id and r.status = 'success')")
+              and not exists (select 1 from sync_runs r where r.workspace_id = w.id and r.status = '"'"'success'"'"')'
+          waiting=$(curl -sf "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DATABASE_ID/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data "$(jq -n --arg sql "$query" '{sql: $sql}')" | jq -r '.result[0].results[0].waiting')
           echo "Websites waiting for their first update: $waiting"
           echo "waiting=$waiting" >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.waiting != '0'
@@ -50,7 +55,9 @@ jobs:
         env:
           JOBS_ONLY_NEW: "1"
           JOBS_CONCURRENCY: "6"
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE: remote
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OAUTH_TOKEN_ENCRYPTION_KEY: ${{ secrets.OAUTH_TOKEN_ENCRYPTION_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}

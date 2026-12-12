@@ -95,4 +95,5 @@ async function main() {
   console.log(`${checks} manual entry checks passed`)
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1 })
+// The database stand-in keeps the process open, so leave explicitly.
+main().then(() => process.exit(process.exitCode ?? 0), (error) => { console.error(error); process.exit(1) })

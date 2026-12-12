@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only"
 import { createHash } from "node:crypto"
 import { and, desc, eq } from "drizzle-orm"
 import { db } from "./index"
+import { bulkInsert, runBatch } from "./bulk"
 import { gscExportBatches, gscExportRows, imports, workspaces } from "./schema"
 import { upsertFacts, type Fact } from "./facts"
 import { parseGscExportZip, type GscExportDimension } from "@/lib/gscExport"
@@ -44,8 +45,8 @@ export async function importGscExportZip(input: {
   const result = await upsertFacts(facts)
   const batchId = `gsce_${crypto.randomUUID()}`
 
-  await db.transaction(async (tx) => {
-    await tx.insert(gscExportBatches).values({
+  await runBatch([
+    db.insert(gscExportBatches).values({
       id: batchId,
       workspaceId: workspace.id,
       sha256,
@@ -54,28 +55,24 @@ export async function importGscExportZip(input: {
       dateTo: parsed.dateTo,
       searchType: parsed.searchType,
       dateFilter: parsed.dateFilter,
-    })
-    for (let start = 0; start < parsed.rows.length; start += 500) {
-      await tx.insert(gscExportRows).values(
-        parsed.rows.slice(start, start + 500).map((row) => ({
-          batchId,
-          dimension: row.dimension,
-          key: row.key,
-          clicks: row.clicks,
-          impressions: row.impressions,
-          position: row.position,
-        })),
-      )
-    }
-    await tx.insert(imports).values({
+    }),
+    ...bulkInsert(gscExportRows, parsed.rows.map((row) => ({
+      batchId,
+      dimension: row.dimension,
+      key: row.key,
+      clicks: row.clicks,
+      impressions: row.impressions,
+      position: row.position,
+    }))),
+    db.insert(imports).values({
       id: `imp_${crypto.randomUUID()}`,
       workspaceId: workspace.id,
       filename: input.filename,
       target: "gsc_zip",
       rowsImported: parsed.days.length + parsed.rows.length,
       rowsSkipped: result.skipped,
-    })
-  })
+    }),
+  ])
 
   return {
     alreadyImported: false,

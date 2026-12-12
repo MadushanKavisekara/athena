@@ -13,8 +13,9 @@ const jobSchema = z.object({
 /**
  * Runs one job handed over by the morning schedule. It answers straight away
  * and finishes the work in the background. Like the schedule, it only
- * answers to CRON_SECRET. On Cloudflare's free plan background work is cut
- * short, so the daily run normally goes through scripts/run-jobs.ts instead.
+ * answers to CRON_SECRET. Background work after a response is cut short on
+ * Cloudflare, so the daily run normally goes through scripts/run-jobs.ts
+ * (GitHub Actions) instead.
  */
 export const Route = createFileRoute("/api/cron/job")({
   server: {

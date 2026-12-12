@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto"
 import { and, eq, isNull } from "drizzle-orm"
-import { db } from "../src/db"
+import { db, dbReady } from "../src/db"
 import { syncRuns, workspaces } from "../src/db/schema"
 import { findDueJobs, prepareJob, type DueJob } from "../src/lib/jobs/schedule"
 
 /**
  * The morning schedule, run from GitHub Actions (.github/workflows/morning-jobs.yml).
- * Cloudflare's free plan stops long background work after a few seconds of
- * computing, so the daily update, weekly audit and index check run here, on
- * a normal computer, against the same database. Each job decides for itself
+ * Cloudflare's free plan gives background work 10 ms of computing, so the
+ * daily update, weekly audit and index check run here, on a normal computer,
+ * against the same D1 database (DATABASE=remote, through Wrangler). Each job decides for itself
  * whether it is due, exactly as the in-app schedule does.
  *
  * JOBS_CONCURRENCY sets how many run at once. With JOBS_SHARD_COUNT above 1,
@@ -48,6 +48,8 @@ async function neverUpdated() {
 }
 
 async function main() {
+  // DATABASE=remote: the live D1 database, reached with CLOUDFLARE_API_TOKEN.
+  await dbReady
   if (!Number.isInteger(SHARD_INDEX) || SHARD_INDEX < 0 || SHARD_INDEX >= SHARD_COUNT) {
     throw new Error("JOBS_SHARD_INDEX must be between 0 and JOBS_SHARD_COUNT - 1.")
   }

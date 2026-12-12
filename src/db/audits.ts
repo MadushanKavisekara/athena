@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm"
+import { and, desc, eq, lte } from "drizzle-orm"
 import { subDays } from "date-fns"
 import { db } from "./index"
 import {
@@ -6,11 +6,11 @@ import {
   auditRuns,
   gscExportBatches,
   gscExportRows,
-  gscPageDaily,
   settings,
   type Workspace,
 } from "./schema"
 import { fromISO, toISO } from "@/lib/dates"
+import { googleRows } from "@/lib/searchDetail"
 import {
   auditConfigSchema,
   defaultAuditConfig,
@@ -51,38 +51,14 @@ function rangeLabel(from: string, to: string) {
 export async function getAuditSearchData(
   workspaceId: string,
 ): Promise<{ range: string; rows: GscPageRow[] } | null> {
-  const [latest] = await db
-    .select({ date: sql<string | null>`max(${gscPageDaily.date})` })
-    .from(gscPageDaily)
-    .where(eq(gscPageDaily.workspaceId, workspaceId))
-
-  if (latest?.date) {
-    const to = latest.date
-    const from = toISO(subDays(fromISO(to), 90))
-    const rows = await db
-      .select({
-        page: gscPageDaily.page,
-        clicks: sql<number>`sum(${gscPageDaily.clicks})::float8`,
-        impressions: sql<number>`sum(${gscPageDaily.impressions})::float8`,
-        weighted: sql<number>`sum(${gscPageDaily.position} * ${gscPageDaily.impressions})::float8`,
-      })
-      .from(gscPageDaily)
-      .where(
-        and(
-          eq(gscPageDaily.workspaceId, workspaceId),
-          gte(gscPageDaily.date, from),
-          lte(gscPageDaily.date, to),
-        ),
-      )
-      .groupBy(gscPageDaily.page)
+  // Search Console's final figures run about three days behind.
+  const to = toISO(subDays(new Date(), 3))
+  const from = toISO(subDays(fromISO(to), 90))
+  const pages = await googleRows(workspaceId, "page", { from, to }, 25_000)
+  if (pages.length) {
     return {
       range: rangeLabel(from, to),
-      rows: rows.map((r) => ({
-        page: r.page,
-        clicks: Number(r.clicks),
-        impressions: Number(r.impressions),
-        position: Number(r.impressions) ? Number(r.weighted) / Number(r.impressions) : 0,
-      })),
+      rows: pages.map((r) => ({ page: r.key, clicks: r.clicks, impressions: r.impressions, position: r.position })),
     }
   }
 

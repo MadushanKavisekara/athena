@@ -1,5 +1,6 @@
 
 import * as React from "react"
+import { clearBrowserCache } from "@/lib/browserCache"
 import { ThemeSwitcher } from "./ThemeSwitcher"
 import { useRouter } from "@/lib/router/navigation"
 import {
@@ -126,7 +127,10 @@ export function UserMenu({ user }: { user: MenuUser }) {
               Source code
             </span>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => signOut.current?.requestSubmit()}>
+          <DropdownMenuItem onSelect={() => {
+            // Signing out also wipes the search data this browser kept.
+            void clearBrowserCache().finally(() => signOut.current?.requestSubmit())
+          }}>
             <span className="flex items-center gap-2">
               <RiLogoutBoxRLine className="size-4 shrink-0 text-(--muted-2)" aria-hidden />
               Sign out

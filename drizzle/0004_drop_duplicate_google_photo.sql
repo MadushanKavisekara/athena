@@ -1,1 +1,0 @@
-ALTER TABLE "app_users" DROP COLUMN "google_picture_url";

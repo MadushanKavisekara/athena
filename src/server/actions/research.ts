@@ -2,9 +2,9 @@
 import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
-import { db } from "@/db"
+import { db, inList } from "@/db"
 import { contentItems, keywords } from "@/db/schema"
 import { nextSortOrder } from "@/db/outcomes"
 import { ensureTargetKeyword } from "@/db/targets"
@@ -62,7 +62,7 @@ export async function addResearchIdeas(workspaceId: string, input: unknown): Pro
   const ideas = parsed.data.map((idea) => ({ ...idea, title: idea.title.charAt(0).toUpperCase() + idea.title.slice(1) }))
   const existing = await db.select({ title: contentItems.title }).from(contentItems).where(and(
     eq(contentItems.workspaceId, workspaceId),
-    inArray(sql`lower(${contentItems.title})`, ideas.map((i) => i.title.toLowerCase())),
+    inList(sql`lower(${contentItems.title})`, ideas.map((i) => i.title.toLowerCase())),
   ))
   const taken = new Set(existing.map((e) => e.title.toLowerCase()))
   const fresh = ideas.filter((idea) => !taken.has(idea.title.toLowerCase()) && (taken.add(idea.title.toLowerCase()), true))
@@ -70,7 +70,7 @@ export async function addResearchIdeas(workspaceId: string, input: unknown): Pro
   // workspace. Adding ideas should not quietly add new targets.
   const names = [...new Set(fresh.flatMap((i) => (i.keyword ? [i.keyword.toLowerCase()] : [])))]
   const known = names.length ? await db.select({ id: keywords.id, keyword: keywords.keyword }).from(keywords)
-    .where(and(eq(keywords.workspaceId, workspaceId), inArray(sql`lower(${keywords.keyword})`, names))) : []
+    .where(and(eq(keywords.workspaceId, workspaceId), inList(sql`lower(${keywords.keyword})`, names))) : []
   const keywordIds = new Map(known.map((k) => [k.keyword.toLowerCase(), k.id]))
   let sortOrder = await nextSortOrder(workspaceId, "planned")
   for (const idea of fresh) {

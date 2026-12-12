@@ -3,7 +3,8 @@
 [Back to the README](../README.md)
 
 Built with TanStack Start, React 19, Tailwind v4 and Tremor Raw, with Drizzle
-on Supabase Postgres, hosted on Cloudflare Workers (Postgres through Hyperdrive).
+on Cloudflare D1 (SQLite), hosted on Cloudflare Workers (the free plan is
+enough). The morning jobs run from GitHub Actions.
 
 ## The data model
 
@@ -38,6 +39,33 @@ Ratios are never averaged. CTR is recomputed from summed clicks and
 impressions (Google and Bing alike), and average position is
 impression-weighted.
 
+## What is stored
+
+The database keeps only what can't be fetched again:
+
+- daily totals in `metric_daily` (written only through `upsertFacts()`),
+- AI referral detail in `ai_referral_daily`,
+- ranking history for tracked keywords in `keyword_rankings`, filled from
+  Search Console with one regex filter for just those keywords
+  (`src/db/keywordPositions.ts`),
+- everything people type or upload.
+
+Search terms and pages are not stored. `src/lib/searchDetail.ts` asks Search
+Console and Bing for them when a page needs them (`googleRows()`,
+`bingRows()`, `getDimensionWithChange()`). `siteSearchConsole()` uses the
+site's stored Google access, so the morning jobs and share links can use it
+without a signed-in person; callers check access first. Answers are kept in
+the server's memory for a few minutes. Audits, Indexing, the Keywords search
+signal and Competitors ask Search Console the same way.
+
+The sample website (`is_sample`) has no Google account. Its search terms and
+pages are made up on the spot from its saved daily clicks
+(`src/lib/sampleSearch.ts`). Tests use a stand-in for Search Console:
+`setSearchConsoleStandIn()` with `fakeSearchConsole()` from
+`src/lib/searchStandIn.ts`.
+
+This keeps the hosted database small (about 8 MB).
+
 ## External SEO research
 
 DataForSEO research lives in `seo_research_runs`, not `metric_daily`. These
@@ -45,17 +73,18 @@ are bounded snapshots of keywords, link relationships and SERPs, not daily
 headline metrics. Provider estimates never overwrite GSC or GA4 observations.
 
 `seo_data_connections` stores encrypted credentials, last checked account
-prices and a daily limit per signed-in person and workspace. The two new tables
-have RLS enabled, with access through authenticated server code. Every new
+prices and a daily limit per signed-in person and workspace. Both tables are
+reached only through authenticated server code. Every new
 action resolves the current user and active workspace before reading or writing.
 All users share one hosted database. Each workspace has an `owner_email`
 referencing `app_users.email`. Users only list, open and mutate their own
 workspaces, including Google connections, imports and background jobs.
 Bing credentials and AI referral settings use keys scoped to the signed-in user.
 
-An estimate creates a quoted request. Collection locks its connection row,
-checks expiry, connection revision and remaining budget, then marks the request
-running before making one provider call. Repeated submissions reuse that id.
+An estimate creates a quoted request. Collection checks expiry, connection
+revision and remaining budget, then marks the request running in one
+conditional update (so two tabs can't both spend the last of the budget)
+before making one provider call. Repeated submissions reuse that id.
 The ledger reserves the price for the maximum requested rows and later records
 the actual reported cost. Ambiguous failures retain the reservation until the
 user reconciles it against provider usage. No automatic paid retry runs.
@@ -66,10 +95,11 @@ Disconnect clears the secret and invalidates quotes without resetting spending.
 
 ## Data coverage and attribution
 
-**Search Console deletes data after 16 months.** Once a sync runs, this
-database is the only long-term archive you have. That's why the first sync
-backfills the full window, and later syncs reach back to the last day covered,
-so an outage never leaves a permanent gap.
+**Search Console deletes data after 16 months.** Athena keeps the daily
+totals for good, so older history survives as totals only. Search terms and
+pages reach back only as far as Search Console does (Bing keeps about six
+months). That's why the first sync backfills the full window, and later syncs
+reach back to the last day covered, so an outage never leaves a permanent gap.
 
 **AI traffic is limited to identifiable referrals.** When a visit has no usable
 referrer, the dashboard cannot attribute it to an assistant. The app classifies
@@ -82,8 +112,13 @@ for GA4's separate rules. The AI Search page explains the limitation.
 
 Organic Search reads filtered Google reports through the Search Console API
 using the active workspace's stored permission, with a five-minute cache for each
-provider request. Unfiltered reports read the saved tables with a one-minute
-cache. Cache keys include the owner and workspace, and provider keys additionally
+provider request. A filtered view asks Google for everything at once.
+Unfiltered reports read the saved daily totals with a one-minute cache. Their
+search term and page tables load after the page, from the browser, through
+`src/server/actions/searchDetail.ts`, and the browser keeps a copy in
+IndexedDB until the end of the UTC day (`src/lib/browserCache.ts`). The
+Overview's Top queries card works the same way. Signing out clears the copy.
+Share links fetch live on the server. Cache keys include the owner and workspace, and provider keys additionally
 include the property and connection-grant digest. Concurrent identical requests
 are deduplicated. Refresh and manual sync invalidate the workspace tag. `loadPerformance()` checks
 workspace ownership before reading credentials or making a provider request.
@@ -94,10 +129,11 @@ only its selected dimension, keeping other filters unchanged.
 These reads never call `upsertFacts()` or write segmented values into
 `metric_daily`. Only refreshed OAuth credentials and request-rate counters are
 saved. The existing daily sync and its source-priority rules remain intact.
-Unfiltered archived data remains available when Google is disconnected or the
-requested period is outside the provider's retention window. Segmented requests
-never silently fall back to unfiltered archived totals. Google, All and Bing unfiltered views use saved data, with date filtering and
-period comparison. Manual-entry and import layout revalidation clears the saved
+Saved daily totals remain available when Google is disconnected or the
+requested period is outside the provider's retention window. Search terms and
+pages do not, since they are never stored. Segmented requests never silently
+fall back to unfiltered saved totals. Google, All and Bing unfiltered views use
+the saved daily totals, with date filtering and period comparison. Manual-entry and import layout revalidation clears the saved
 report cache. Extra dimensions stream independently from the chart and original
 query/page tables, and appearance options are loaded on demand.
 
@@ -122,11 +158,13 @@ at mutation entry points. `getWorkspaces()` and `getWorkspaceById()` filter by t
 same owner. The active cookie and submitted ids never grant access. Platform
 administration does not let the operator browse another user's workspaces.
 Server-only sync code processes saved connections using each workspace's owner.
-RLS closes the public Supabase API; server authorization enforces user isolation.
+D1 has no public API of its own. Only the Worker's binding and Cloudflare API
+tokens for the account (such as the one the morning jobs use) reach it;
+server authorization enforces user isolation.
 
-The migration preserves existing ids and assigns current workspaces and legacy
-shared settings to the original installation owner. A database with existing
-workspaces and no owner fails the migration rather than exposing those records.
+Every workspace must have an owner: the database refuses one without. Moving
+an older Postgres installation to D1 (see [deployment](deployment.md)) keeps
+existing ids and owners.
 Removing a person sets `app_users.active` to false, preserving workspaces and
 provider history for later reapproval.
 
@@ -169,17 +207,21 @@ src/
     schema.ts          Drizzle schema
     facts.ts           upsertFacts, the single writer
     queries.ts         the read layer
+    keywordPositions.ts  tracked keywords' positions from Search Console
   lib/
     constants.ts       channels, metrics, sources, AI referrer patterns
     dataSources.ts     connectable sources, drives setup and Settings, Integrations
+    searchDetail.ts    search terms and pages, asked of Google and Bing
+    browserCache.ts    the browser's copy of search detail for the day
     audit/             site audit crawler, rules and scoring
     indexing/          URL Inspection runs
     google/ bing/ posthog/   API clients
     sync/              the daily sync
     jobs/              the morning schedule, weekly audit and index check
-drizzle/               SQL migrations
+migrations/            SQL migrations (D1)
 marketing/             the Astro marketing site
-scripts/               seed, sync, audit runner and tests
+scripts/               seed, sync, audit runner, morning jobs and tests
+.github/workflows/     checks, and the morning jobs on a schedule
 ```
 
 See [AGENTS.md](../AGENTS.md) for contributor rules and [development](development.md) for commands and checks.

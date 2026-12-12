@@ -2,16 +2,13 @@ import { AsyncLocalStorage } from "node:async_hooks"
 
 /**
  * What one request carries while it runs on the server: its database
- * connection, the jobs to finish after the response, and whether a change was
+ * session, the jobs to finish after the response, and whether a change was
  * saved (so the page reloads its data). Set by the request middleware in
  * src/start.ts. Terminal scripts and tests run without it.
  */
 export type RequestState = {
-  /** Where this request connects to Postgres (Hyperdrive on Cloudflare). */
-  databaseUrl?: string
-  /** Opened on first use, closed after the response. */
-  db?: unknown
-  closers: Array<() => Promise<unknown>>
+  /** The D1 database (a session of it) this request reads and saves through. */
+  database?: Pick<D1Database, "prepare" | "batch">
   /** Keeps background work alive after the response (Cloudflare's waitUntil). */
   waitUntil: (promise: Promise<unknown>) => void
   /** A save ran: the page that asked should reload its data. */

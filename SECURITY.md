@@ -28,6 +28,9 @@ columns. Provider tokens are encrypted with AES-256-GCM and stay server-side.
 Sign-in state expires and Google connections are bound to the initiating user.
 Google identity tokens must contain a verified email. Athena has no local login
 passwords. Browser sessions stay in HttpOnly cookies, never local storage.
+Search terms and pages that a page asked Google or Bing for are kept in the
+browser (IndexedDB) until the end of the UTC day, and signing out clears
+them. They are never stored in the database.
 
 `APP_URL` pins the installation's origin for OAuth and requests carrying
 cookies. Browser POST endpoints check Origin. Audits and sitemap/indexing fetches
@@ -38,11 +41,17 @@ the same public-address checks and block
 service workers and WebSockets. Operators should also restrict network egress
 to public destinations at the hosting layer.
 
-The Supabase Data API is closed with RLS and no public policies. The app's
-database-owner connection bypasses RLS, so it must remain private. These
-policies are not a replacement for application authorization.
+The database is Cloudflare D1. It has no public API of its own: only the
+Worker (through its binding) and Cloudflare API tokens for the account reach
+it. Anyone with access to the Cloudflare account can read it, so keep that
+account's access tight. The morning jobs run from GitHub Actions with a
+Cloudflare API token limited to D1 Edit and Workers Scripts Edit, kept in the
+repository's secrets; treat those secrets like access to the account. Workspace isolation is enforced by
+application authorization.
 
-Atomic, RLS-protected request counters apply limits across workers. Production
+Per-minute request limits use Cloudflare's rate limiter. Longer windows
+(sign-in attempts, uploads, jobs) use atomic database counters shared by every
+worker. Production
 requires private sign-in/encryption configuration, uses per-request script
 nonces, disables browser source maps and avoids raw exception details. Uploaded
 avatars are decoded with pixel limits and re-encoded without metadata.
@@ -56,6 +65,6 @@ them, and `pnpm security:check` looks for credentials in tracked files. Its
 pattern checks are a guardrail, not a complete secret audit.
 
 Run `pnpm typecheck && pnpm lint && pnpm build && pnpm test:provenance` and
-`pnpm test:security` and `pnpm security:check` after security changes. Database tests use only in-process
-Postgres and never connect to Supabase. Test a hosted copy's HTTPS, environment
+`pnpm test:security` and `pnpm security:check` after security changes. Database tests use only a fresh
+in-memory database and never connect to the live one. Test a hosted copy's HTTPS, environment
 separation, provider permissions and backups before giving access.

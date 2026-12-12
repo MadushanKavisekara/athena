@@ -25,7 +25,7 @@ export async function getContentStatusCounts(
   workspaceId: string,
 ): Promise<ContentStatusCounts> {
   const rows = await db
-    .select({ status: contentItems.status, count: sql<number>`count(*)::int` })
+    .select({ status: contentItems.status, count: sql<number>`count(*)` })
     .from(contentItems)
     .where(eq(contentItems.workspaceId, workspaceId))
     .groupBy(contentItems.status)
@@ -52,7 +52,7 @@ export async function getPublishedCount(
   range: DateRange,
 ): Promise<number> {
   const rows = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(contentItems)
     .where(
       and(
@@ -72,7 +72,7 @@ export async function getContentSummary(
 ): Promise<ContentSummary> {
   const [publishedRows, pipelineRows] = await Promise.all([
     db
-      .select({ count: sql<number>`count(*)::int` })
+      .select({ count: sql<number>`count(*)` })
       .from(contentItems)
       .where(
         and(
@@ -83,7 +83,7 @@ export async function getContentSummary(
         ),
       ),
     db
-      .select({ status: contentItems.status, count: sql<number>`count(*)::int` })
+      .select({ status: contentItems.status, count: sql<number>`count(*)` })
       .from(contentItems)
       .where(
         and(

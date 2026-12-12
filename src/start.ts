@@ -4,31 +4,51 @@ import { requestStorage, type RequestState } from "@/server/context"
 import { createNonce, guardRequest } from "@/server/gate"
 
 /**
- * Every request: open the per-request state (database connection through
- * Hyperdrive, background work), then the security headers and sign-in check
- * in src/server/gate.ts. The database connection closes once the response is
- * on its way.
+ * Remembers how fresh a visitor's reads must be. D1 serves reads from the
+ * copy nearest the visitor; after a save, this bookmark makes the next page
+ * load wait for a copy that already has it, so nobody sees their own change
+ * vanish.
+ */
+const BOOKMARK_COOKIE = "athena_db"
+
+function bookmarkFrom(request: Request) {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const [name, ...rest] = part.trim().split("=")
+    if (name === BOOKMARK_COOKIE) return rest.join("=") || undefined
+  }
+  return undefined
+}
+
+/**
+ * Every request: open the per-request state (a D1 session, background work),
+ * then the security headers and sign-in check in src/server/gate.ts.
  */
 const gate = createMiddleware().server(async ({ request, handlerType, next }) => {
-  const hyperdrive = (env as { HYPERDRIVE?: { connectionString: string } }).HYPERDRIVE
+  const database = (env as { DB?: D1Database }).DB
+  const bookmark = bookmarkFrom(request)
+  const session = database?.withSession ? database.withSession(bookmark ?? "first-unconstrained") : undefined
   const state: RequestState = {
-    databaseUrl: hyperdrive?.connectionString,
-    closers: [],
+    database: session ?? database,
     waitUntil: (promise) => waitUntil(promise),
     changed: false,
     memo: new Map(),
     nonce: createNonce(),
   }
   return requestStorage.run(state, async () => {
-    try {
-      return await guardRequest(request, {
-        serverFn: handlerType === "serverFn",
-        nonce: state.nonce,
-        next: async () => (await next()).response,
-      })
-    } finally {
-      if (state.closers.length) waitUntil(Promise.allSettled(state.closers.map((close) => close())))
+    const response = await guardRequest(request, {
+      serverFn: handlerType === "serverFn",
+      nonce: state.nonce,
+      next: async () => (await next()).response,
+    })
+    const latest = session?.getBookmark()
+    if (latest && latest !== bookmark) {
+      try {
+        response.headers.append("Set-Cookie", `${BOOKMARK_COOKIE}=${latest}; Path=/; Max-Age=86400; HttpOnly; SameSite=Lax; Secure`)
+      } catch {
+        // Some responses (a redirect from fetch) have read-only headers.
+      }
     }
+    return response
   })
 })
 

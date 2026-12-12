@@ -2,7 +2,7 @@ import { analyticsdata } from "@/lib/google/api"
 import { eq } from "drizzle-orm"
 import { db } from "@/db"
 import { upsertFacts, type Fact } from "@/db/facts"
-import { replaceAiReferrals, type AiReferralInput } from "@/db/googleDetails"
+import { replaceAiReferrals, type AiReferralInput } from "@/db/aiReferrals"
 import { settings, workspaces } from "@/db/schema"
 import {
   AI_SOURCES,

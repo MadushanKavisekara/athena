@@ -1,6 +1,9 @@
-import { and, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm"
-import { db } from "./index"
-import { gscQueryDaily, keywordRankings, keywords } from "./schema"
+import { and, eq, gte, lte, ne } from "drizzle-orm"
+import { db, slices, inList } from "./index"
+import { bulkInsert, runBatch } from "./bulk"
+import { keywordRankings, keywords } from "./schema"
+import { earliestGscDate, toISO } from "@/lib/dates"
+import { searchRequest, siteSearchConsole } from "@/lib/searchDetail"
 
 type Ranking = typeof keywordRankings.$inferInsert
 
@@ -16,27 +19,27 @@ export async function importKeywordPositions(rows: Omit<Ranking, "source">[]) {
   if (!rows.length) return { imported: 0, protected: 0 }
   const dates = [...new Set(rows.map((row) => row.date))]
   const ids = [...new Set(rows.map((row) => row.keywordId))]
-  const existing = await db.select({ keywordId: keywordRankings.keywordId, date: keywordRankings.date })
-    .from(keywordRankings).where(and(
-      inArray(keywordRankings.keywordId, ids),
-      inArray(keywordRankings.date, dates),
-      eq(keywordRankings.source, "manual"),
-    ))
+  // D1 takes up to 100 values a statement, so the lookup goes in slices.
+  const existing = []
+  for (const someIds of slices(ids, 2)) {
+    existing.push(...await db.select({ keywordId: keywordRankings.keywordId, date: keywordRankings.date })
+      .from(keywordRankings).where(and(
+        inList(keywordRankings.keywordId, someIds),
+        dates.length <= 40 ? inList(keywordRankings.date, dates) : undefined,
+        eq(keywordRankings.source, "manual"),
+      )))
+  }
   const protectedCells = new Set(existing.map((row) => `${row.keywordId}|${row.date}`))
-  // Postgres refuses to update the same row twice in one statement, so a file
-  // listing a keyword twice for one date keeps its last row.
+  // A file listing a keyword twice for one date keeps its last row.
   const accepted = [...new Map(rows
     .filter((row) => !protectedCells.has(`${row.keywordId}|${row.date}`))
     .map((row) => [`${row.keywordId}|${row.date}`, row])).values()]
 
-  for (let i = 0; i < accepted.length; i += 400) {
-    await db.insert(keywordRankings).values(accepted.slice(i, i + 400).map((row) => ({ ...row, source: "csv" })))
-      .onConflictDoUpdate({
-        target: [keywordRankings.keywordId, keywordRankings.date],
-        setWhere: ne(keywordRankings.source, "manual"),
-        set: { position: sql`excluded.position`, url: sql`excluded.url`, source: "csv" },
-      })
-  }
+  await runBatch(bulkInsert(keywordRankings, accepted.map((row) => ({ ...row, source: "csv" })), {
+    target: [keywordRankings.keywordId, keywordRankings.date],
+    update: ["position", "url", "source"],
+    where: ne(keywordRankings.source, "manual"),
+  }))
   return { imported: accepted.length, protected: rows.length - accepted.length }
 }
 
@@ -58,10 +61,13 @@ export async function importRankingRows(workspaceId: string, parsed: RankingRow[
   if (parsed.length === 0) return { imported: 0, protected: 0 }
 
   const names = [...new Set(parsed.map((p) => p.keyword))]
-  const existing = await db
-    .select({ id: keywords.id, keyword: keywords.keyword })
-    .from(keywords)
-    .where(and(eq(keywords.workspaceId, workspaceId), inArray(keywords.keyword, names)))
+  const existing = []
+  for (const someNames of slices(names, 1)) {
+    existing.push(...await db
+      .select({ id: keywords.id, keyword: keywords.keyword })
+      .from(keywords)
+      .where(and(eq(keywords.workspaceId, workspaceId), inList(keywords.keyword, someNames))))
+  }
   const idByKeyword = new Map(existing.map((k) => [k.keyword, k.id]))
 
   const seen = new Set<string>()
@@ -85,9 +91,7 @@ export async function importRankingRows(workspaceId: string, parsed: RankingRow[
       }
     })
 
-  for (let i = 0; i < toInsert.length; i += 400) {
-    await db.insert(keywords).values(toInsert.slice(i, i + 400))
-  }
+  await runBatch(bulkInsert(keywords, toInsert))
 
   const result = await importKeywordPositions(
     parsed.map((p) => ({
@@ -103,59 +107,77 @@ export async function importRankingRows(workspaceId: string, parsed: RankingRow[
   return result
 }
 
+/** A keyword as a literal in Search Console's regular expressions (RE2). */
+function literal(text: string) {
+  return text.replace(/[\\^$.|?*+()[\]{}]/g, "\\$&")
+}
+
 /**
- * Fills keyword positions from synced Search Console data: Google's average
- * position for the search term that exactly matches the keyword, for each day
- * it was shown. These rows rank below CSV and manual positions, which are
- * never replaced. Without `keywordIds` it covers every keyword in the
- * workspace; without dates, all synced history.
+ * Fills keyword positions from Search Console: Google's average position for
+ * the search term that exactly matches the keyword, for each day it was
+ * shown. Only tracked keywords are saved, never every search. These rows rank
+ * below CSV and manual positions, which are never replaced. Without
+ * `keywordIds` it covers every keyword in the workspace; without dates, all
+ * the history Search Console keeps.
  */
 export async function fillRankingsFromSearchConsole(
   workspaceId: string,
   options: { keywordIds?: string[]; from?: string; to?: string } = {},
 ) {
-  const { keywordIds, from, to } = options
+  const { keywordIds } = options
   if (keywordIds && keywordIds.length === 0) return
-  const inWorkspace = and(
+  const query = await siteSearchConsole(workspaceId)
+  if (!query) return
+  const tracked = await db.select({ id: keywords.id, keyword: keywords.keyword }).from(keywords).where(and(
     eq(keywords.workspaceId, workspaceId),
-    keywordIds ? inArray(keywords.id, keywordIds) : undefined,
-  )
+    keywordIds ? inList(keywords.id, keywordIds) : undefined,
+  ))
+  if (!tracked.length) return
+  const range = { from: options.from ?? earliestGscDate(), to: options.to ?? toISO(new Date()) }
+  const idsByTerm = new Map<string, string[]>()
+  for (const k of tracked) {
+    const term = k.keyword.trim().toLowerCase()
+    idsByTerm.set(term, [...(idsByTerm.get(term) ?? []), k.id])
+  }
+
+  // Search Console takes a regular expression of up to about 4,000 characters,
+  // so the keywords go in groups, and each group's answer in pages.
+  const groups: string[][] = [[]]
+  let length = 0
+  for (const term of idsByTerm.keys()) {
+    const piece = literal(term).length + 1
+    if (length + piece > 3500 && groups.at(-1)!.length) { groups.push([]); length = 0 }
+    groups.at(-1)!.push(term)
+    length += piece
+  }
+  const rows: Omit<Ranking, "id">[] = []
+  for (const group of groups) {
+    for (let startRow = 0; ; startRow += 25_000) {
+      const response = await query(searchRequest(["date", "query"], range, 25_000, {
+        startRow,
+        dimensionFilterGroups: [{ groupType: "and", filters: [{ dimension: "query", operator: "includingRegex", expression: `^(?:${group.map(literal).join("|")})$` }] }],
+      }))
+      for (const row of response.rows ?? []) {
+        const [date, term] = row.keys ?? []
+        if (!date || !term || !(row.position && row.position > 0)) continue
+        for (const keywordId of idsByTerm.get(term.toLowerCase()) ?? []) {
+          rows.push({ keywordId, date, position: row.position, url: null, source: "gsc" })
+        }
+      }
+      if ((response.rows?.length ?? 0) < 25_000) break
+    }
+  }
 
   // Google revises recent days, and a renamed keyword matches a different
-  // search term, so the covered days are rebuilt rather than patched.
-  await db.delete(keywordRankings).where(and(
-    eq(keywordRankings.source, "gsc"),
-    inArray(keywordRankings.keywordId, db.select({ id: keywords.id }).from(keywords).where(inWorkspace)),
-    from ? gte(keywordRankings.date, from) : undefined,
-    to ? lte(keywordRankings.date, to) : undefined,
-  ))
-
-  await db
-    .insert(keywordRankings)
-    .select(
-      db
-        .select({
-          // Insert-select lists every column in order, the serial id included.
-          id: sql<number>`nextval(pg_get_serial_sequence('keyword_rankings', 'id'))`.as("id"),
-          keywordId: keywords.id,
-          date: gscQueryDaily.date,
-          position: gscQueryDaily.position,
-          url: sql<string | null>`null`.as("url"),
-          source: sql<string>`'gsc'`.as("source"),
-        })
-        .from(keywords)
-        .innerJoin(gscQueryDaily, and(
-          eq(gscQueryDaily.workspaceId, keywords.workspaceId),
-          eq(gscQueryDaily.query, sql`lower(trim(${keywords.keyword}))`),
-          eq(gscQueryDaily.country, "all"),
-          eq(gscQueryDaily.device, "all"),
-        ))
-        .where(and(
-          inWorkspace,
-          gt(gscQueryDaily.position, 0),
-          from ? gte(gscQueryDaily.date, from) : undefined,
-          to ? lte(gscQueryDaily.date, to) : undefined,
-        )),
-    )
-    .onConflictDoNothing()
+  // search term, so the covered days are rebuilt rather than patched, in one
+  // atomic step. Typed-in and CSV positions are kept.
+  await runBatch([
+    db.delete(keywordRankings).where(and(
+      eq(keywordRankings.source, "gsc"),
+      inList(keywordRankings.keywordId, tracked.map((k) => k.id)),
+      gte(keywordRankings.date, range.from),
+      lte(keywordRankings.date, range.to),
+    )),
+    ...bulkInsert(keywordRankings, rows, { target: [keywordRankings.keywordId, keywordRankings.date], nothing: true }),
+  ])
 }

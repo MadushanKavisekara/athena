@@ -38,7 +38,9 @@ jobs:
           JOBS_CONCURRENCY: "6"
           JOBS_SHARD_COUNT: "1"
           JOBS_SHARD_INDEX: ${{ matrix.shard }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE: remote
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OAUTH_TOKEN_ENCRYPTION_KEY: ${{ secrets.OAUTH_TOKEN_ENCRYPTION_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}

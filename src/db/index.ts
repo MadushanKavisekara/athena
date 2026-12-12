@@ -1,99 +1,88 @@
-import { drizzle } from "drizzle-orm/postgres-js"
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js"
-import postgres from "postgres"
+import { getTableColumns, sql, type Column, type SQL, type SQLWrapper, type Table } from "drizzle-orm"
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
 import * as schema from "./schema"
 import { requestState } from "@/server/context"
 
 /**
- * Postgres on Supabase.
+ * Cloudflare D1 (SQLite).
  *
- * On Cloudflare each request opens its own connection through Hyperdrive,
- * which keeps a warm pool next to the database, and closes it after the
- * response. Workers can't share a connection between requests, so nothing is
- * kept at module level there.
+ * On Cloudflare each request (and each scheduled run) carries the database
+ * binding in its request state, opened as a D1 session so reads can come from
+ * the copy closest to the visitor while saves go to the primary. See
+ * src/start.ts.
  *
- * Terminal scripts (sync, seed, tests) run outside a request and keep one
- * shared client, as before. Tests set DATABASE_URL=pglite://memory to run
- * against an in-process Postgres instead, so they never touch real data. They
- * must await `dbReady` first, which applies the migrations to that empty
- * database.
+ * Terminal scripts and tests run outside a request. They reach the database
+ * through Wrangler's local stand-in (`DATABASE=memory` for tests, `local` for
+ * the copy `pnpm dev` uses) or, with `DATABASE=remote`, the live database.
+ * They must await `dbReady` first.
  */
-type Db = PostgresJsDatabase<typeof schema>
+export type Db = DrizzleD1Database<typeof schema>
 
-function openClient(url: string, max: number) {
-  // prepare: false keeps the Supabase transaction pooler happy when a script
-  // connects through it. fetch_types: false skips a type lookup per connection.
-  return postgres(url, { prepare: false, fetch_types: false, max, idle_timeout: 20, connect_timeout: 10 })
+/** The binding as Workers hand it over: a database or one of its sessions. */
+export type D1Like = Pick<D1Database, "prepare" | "batch">
+
+const drizzled = new WeakMap<object, Db>()
+
+function wrap(binding: D1Like): Db {
+  let instance = drizzled.get(binding)
+  if (!instance) {
+    instance = drizzle(binding as D1Database, { schema })
+    drizzled.set(binding, instance)
+  }
+  return instance
 }
 
-/** One connection per request on Cloudflare, opened when first needed. */
-function requestDb(): Db | null {
-  const state = requestState()
-  if (!state?.databaseUrl) return null
-  if (!state.db) {
-    // Workers allow six open connections per request; leave room for fetches.
-    // Locally there is no Hyperdrive pool in front of Supabase, whose session
-    // pooler takes 15 clients in all, so each request keeps to two.
-    const client = openClient(state.databaseUrl, import.meta.env?.DEV ? 2 : 4)
-    state.db = drizzle(client, { schema })
-    state.closers.push(() => client.end({ timeout: 5 }))
+/* ------------------------------------------------------------------ */
+/* Scripts and tests                                                    */
+/* ------------------------------------------------------------------ */
+
+type ScriptDb = { db?: Db; binding?: D1Like; ready: Promise<void>; dispose?: () => Promise<void> }
+let script: ScriptDb | null = null
+
+/** Which database a script talks to. Tests always use a fresh one in memory. */
+function scriptMode() {
+  const mode = process.env.DATABASE ?? "local"
+  if (mode !== "memory" && mode !== "local" && mode !== "remote") {
+    throw new Error("DATABASE must be memory, local or remote.")
   }
-  return state.db as Db
+  return mode
 }
 
-/**
- * Scripts and tests: one shared client for the life of the process.
- *
- * max_pipeline: 0 sends one query per connection at a time. By default
- * postgres-js queues extra queries on a busy connection, and Supabase's
- * transaction pooler stalls on that until Postgres's 2 minute statement
- * timeout. Transactions need their own client with max_pipeline: 1, since
- * max_pipeline: 0 never lets `begin` claim a connection (UNSAFE_TRANSACTION).
- */
-let shared: { db: Db; ready: Promise<void> } | null = null
+function scriptDb() {
+  if (script) return script
+  const holder: ScriptDb = { ready: Promise.resolve() }
+  holder.ready = (async () => {
+    // Kept out of the Cloudflare bundle: only terminal scripts load it.
+    const helper = "../../scripts/lib/scriptDatabase.mjs"
+    const { openScriptDatabase } = await import(/* @vite-ignore */ helper)
+    const opened = await openScriptDatabase(scriptMode())
+    holder.binding = opened.binding
+    holder.db = wrap(opened.binding)
+    holder.dispose = opened.dispose
+  })()
+  script = holder
+  return script
+}
 
-function sharedDb() {
-  if (shared) return shared
-  const url = process.env.DATABASE_URL ?? ""
-  if (url.startsWith("pglite:")) {
-    const holder: { db?: Db } = {}
-    const ready = (async () => {
-      // Kept out of the Cloudflare bundle: only tests ever load it.
-      const pglite = "@electric-sql/pglite"
-      const driver = "drizzle-orm/pglite"
-      const migrator = "drizzle-orm/pglite/migrator"
-      const { PGlite } = await import(/* @vite-ignore */ pglite)
-      const { drizzle: drizzlePglite } = await import(/* @vite-ignore */ driver)
-      const { migrate } = await import(/* @vite-ignore */ migrator)
-      const instance = drizzlePglite(new PGlite(), { schema })
-      await migrate(instance, { migrationsFolder: "drizzle" })
-      holder.db = instance as unknown as Db
-    })()
-    const db = new Proxy({} as Db, {
-      get(_, key) {
-        if (!holder.db) throw new Error("Await dbReady before using the test database.")
-        const value = Reflect.get(holder.db, key)
-        return typeof value === "function" ? value.bind(holder.db) : value
-      },
-    })
-    shared = { db, ready }
-    return shared
-  }
+/** Lets a script exit: closes Wrangler's local stand-in. */
+export async function closeDb() {
+  if (!script) return
+  await script.ready.catch(() => {})
+  await script.dispose?.()
+  script = null
+}
 
-  // No throw when DATABASE_URL is missing: postgres-js connects lazily, so
-  // only queries fail.
-  const timeouts = { idle_timeout: 20, connect_timeout: 10, max_lifetime: 60 * 5 }
-  const client = postgres(url, { prepare: false, max: 10, ...timeouts, ...({ max_pipeline: 0 } as object) })
-  const txClient = postgres(url, { prepare: false, max: 3, ...timeouts, ...({ max_pipeline: 1 } as object) })
-  const db = drizzle(client, { schema })
-  const txDb = drizzle(txClient, { schema })
-  db.transaction = txDb.transaction.bind(txDb)
-  shared = { db, ready: Promise.resolve() }
-  return shared
+/** The D1 binding (or session) in use: the request's, or the script's. */
+export function currentBinding(): D1Like {
+  const binding = requestState()?.database
+  if (binding) return binding
+  const held = scriptDb()
+  if (!held.binding) throw new Error("Await dbReady before using the database from a script.")
+  return held.binding
 }
 
 function currentDb(): Db {
-  return requestDb() ?? sharedDb().db
+  return wrap(currentBinding())
 }
 
 export const db: Db = new Proxy({} as Db, {
@@ -106,8 +95,33 @@ export const db: Db = new Proxy({} as Db, {
 
 export const dbReady: Promise<void> = {
   then(resolve, reject) {
-    return (requestState()?.databaseUrl ? Promise.resolve() : sharedDb().ready).then(resolve, reject)
+    return (requestState()?.database ? Promise.resolve() : scriptDb().ready).then(resolve, reject)
   },
 } as Promise<void>
+
+/**
+ * D1 accepts at most 100 values per statement, so long inserts and long
+ * `inArray` lists go in slices. `perItem` is how many values one row or
+ * entry uses.
+ */
+export function slices<T>(items: readonly T[], perItem = 1): T[][] {
+  const size = Math.max(1, Math.floor(99 / Math.max(1, perItem)))
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
+}
+
+/** Rows of `table` that fit in one insert: every column may take a value. */
+export function insertSlices<T>(table: Table, rows: readonly T[]): T[][] {
+  return slices(rows, Object.keys(getTableColumns(table)).length)
+}
+
+/**
+ * `column IN (list)` for a list of any length: the list travels as one JSON
+ * value, where inArray() would bind one value per item and D1 allows 100.
+ */
+export function inList(column: Column | SQL | SQLWrapper, values: readonly (string | number)[]): SQL {
+  return sql`${column} in (select value from json_each(${JSON.stringify(values)}))`
+}
 
 export { schema }
