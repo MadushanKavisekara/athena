@@ -21,8 +21,8 @@ pnpm install
 cp .env.example .env.local
 ```
 
-The tests run against an in-process Postgres, so you can run them without a
-database or any accounts. To run the app itself, follow
+The tests run against a fresh in-memory database, so you can run them without
+any setup or accounts. To run the app itself, follow
 [local development](docs/development.md) and the
 [self-hosting guide](docs/self-hosting.md). `pnpm demo` starts the app with
 fictional sample data and no external accounts.
@@ -38,8 +38,8 @@ fictional sample data and no external accounts.
    saved, imported, synced or charged.
 4. Write user-facing text in plain words. No em-dashes, in copy or comments.
 5. Database changes are migrations: edit `src/db/schema.ts`, run
-   `pnpm db:generate`, read the SQL. A new table needs row level security
-   enabled in its migration.
+   `pnpm db:generate`, read the SQL in `migrations/`, then apply it to your
+   local copy with `pnpm db:migrate:local`.
 
 Before you open the pull request, run:
 

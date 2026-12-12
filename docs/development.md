@@ -5,24 +5,32 @@
 ## Setup
 
 Install dependencies, copy [`.env.example`](../.env.example) to `.env.local`,
-and configure your own database URLs and fresh secrets. Follow
-[self-hosting](self-hosting.md) to create your first owner. See [integrations](integrations.md)
-for Google credentials and [deployment](deployment.md) for database connection
-settings.
+and fill in fresh secrets. Follow [self-hosting](self-hosting.md) to create
+your first owner. See [integrations](integrations.md) for Google credentials
+and [deployment](deployment.md) for the hosted database.
 
-Use a separate database for development, never the one a live installation
-uses. Tests never touch it: they run against an in-process Postgres.
+The database is Cloudflare D1. `pnpm dev` runs the app in Cloudflare's local
+runtime with a local copy of the database in `.wrangler/state`, never the live
+one, and needs no Cloudflare account. Tests never touch it: each run starts a
+fresh in-memory database.
 
 ```bash
 pnpm install
-pnpm db:migrate
-pnpm db:bootstrap your-google-email@example.com
+pnpm db:migrate:local
+DATABASE=local pnpm db:bootstrap your-google-email@example.com
 pnpm dev
 ```
 
 Open http://localhost:3000. Set `DEV_AUTH_EMAIL` in `.env.local` to an address
-on the People list to skip Google sign-in under `pnpm dev` on localhost. This
-never applies to a production build.
+on the People list of the local copy to skip Google sign-in under `pnpm dev`
+on localhost. This never applies to a production build.
+
+Terminal scripts (`db:bootstrap`, `db:seed`, `sync`, `audit:run`) choose their
+database with `DATABASE`: `local` (the default) is the copy `pnpm dev` uses,
+`remote` is the live database on Cloudflare (run `pnpm exec wrangler login`
+first) and `memory` is the fresh database the tests use. Set
+`ATHENA_STATE_DIR` to keep a separate local copy in another folder, as the
+[demo](demo.md) does.
 
 `pnpm db:seed` optionally loads about 16 months of sample data into a database
 without workspaces. It never clears existing data.
@@ -40,9 +48,10 @@ pnpm dev
 ## Migrations
 
 Edit `src/db/schema.ts`, then run `pnpm db:generate` and review the generated
-SQL in `drizzle/`. Run `pnpm db:migrate` against the intended database through
-`DIRECT_URL`. Each new table needs `ENABLE ROW LEVEL SECURITY` in its migration.
-Use migrations instead of `drizzle-kit push`.
+SQL in `migrations/`. Apply it to the local copy with `pnpm db:migrate:local`,
+and to the live database with `pnpm db:migrate`. Use migrations instead of
+`drizzle-kit push`. The schema is SQLite: timestamps are stored as
+milliseconds, booleans as 0/1 and JSON as text.
 
 ## Commands
 
@@ -50,11 +59,11 @@ Use migrations instead of `drizzle-kit push`.
 |---|---|
 | `pnpm dev` | Development server |
 | `pnpm db:generate` | Write a migration after a schema change |
-| `pnpm db:migrate` | Apply pending migrations to Supabase |
+| `pnpm db:migrate:local` | Apply pending migrations to the local copy |
+| `pnpm db:migrate` | Apply pending migrations to the live D1 database |
 | `pnpm db:bootstrap <email>` | Create the first owner and channel definitions |
 | `pnpm db:seed` | Load optional sample data into an empty database |
 | `pnpm test:security` | Authentication, permissions, origin and network regression checks |
-| `pnpm db:studio` | Browse the database |
 | `pnpm sync` | Sync every connected source now (the morning schedule does the same) |
 | `pnpm audit:run <url>` | Run a site audit from the command line |
 | `pnpm typecheck` / `pnpm lint` | Checks |
@@ -72,8 +81,9 @@ Use migrations instead of `drizzle-kit push`.
 | `pnpm test:bing-ai` | Bing AI citation CSV parsing |
 | `pnpm test:profile-photos` | Profile photo save, replace and remove |
 
-Database tests run against an in-process Postgres (`pglite://memory`) and
-refuse anything else, so they never touch live data.
+Database tests run against a fresh in-memory database (`DATABASE=memory`,
+set in each `test:*` script) and refuse anything else, so they never touch
+live data.
 
 ## Required checks
 

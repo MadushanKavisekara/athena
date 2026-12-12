@@ -2,37 +2,42 @@
 
 [Back to the README](../README.md)
 
-Athena runs on Cloudflare Workers (the free plan is enough for a small
-installation) and keeps its data in Supabase Postgres, reached through
-Cloudflare Hyperdrive. Each installation gets its own Worker, database, Google
+Athena runs on Cloudflare Workers and keeps its data in Cloudflare D1. It
+needs the Workers Paid plan ($5 a month): the morning jobs use cron triggers,
+a Cloudflare Queue and up to five minutes of CPU time per job, which the free
+plan does not allow. Each installation gets its own Worker, database, Google
 OAuth project and unique secrets. Follow the
 [self-hosting guide](self-hosting.md) for first-owner setup and callback paths.
 
-1. Create a Hyperdrive config pointing at the database's session pooler
-   (`DIRECT_URL`), with its query cache off so saves show at once:
-   `pnpm exec wrangler hyperdrive create athena-db --connection-string="$DIRECT_URL" --caching-disabled --origin-connection-limit 10`.
-   Put its id in `wrangler.jsonc`.
-2. Set the private settings as Worker secrets (`pnpm exec wrangler secret put NAME`):
+1. Sign in to Cloudflare with `pnpm exec wrangler login`.
+2. Create the database, with its primary copy in eastern North America:
+   `pnpm exec wrangler d1 create athena --location enam`. Put its id in
+   `wrangler.jsonc` (`d1_databases`, `database_id`).
+3. Create the jobs queue: `pnpm exec wrangler queues create athena-jobs`.
+4. Create the tables with `pnpm db:migrate`, then the first owner with
+   `DATABASE=remote pnpm db:bootstrap you@example.com`.
+5. Set the private settings as Worker secrets (`pnpm exec wrangler secret put NAME`):
    `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
    `OAUTH_TOKEN_ENCRYPTION_KEY`, `SESSION_SECRET` and `CRON_SECRET`, plus the
    optional `PRIVACY_URL`, `TERMS_URL` and `PAGESPEED_API_KEY`. Never reuse
    credentials from another installation.
-3. `pnpm deploy` builds and uploads the Worker.
+6. `pnpm run deploy` builds and uploads the Worker.
 
 - `APP_URL` is the exact HTTPS origin of the installation (the `workers.dev`
   address or a custom domain). Configure both Google callback paths on that
   origin. Sign-in and uploads reject requests made on another host.
-- The morning jobs (daily sync, weekly audit and index check) run from GitHub
-  Actions, `.github/workflows/morning-jobs.yml`, because the free plan stops
-  long work after a few seconds. Add `DATABASE_URL` (the transaction pooler),
-  `OAUTH_TOKEN_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-  `SESSION_SECRET`, `APP_URL` and optionally `PAGESPEED_API_KEY` as repository
-  secrets. The workflow only runs from the default branch. In your own copy,
-  change the `if: github.repository == ...` line in `morning-jobs.yml` and
-  `first-updates.yml` to your repository's name, or the schedule stays off.
-- Keep development and preview databases separate from production.
-- Supabase tables have RLS enabled with no public policies. The app's private
-  database-owner connection bypasses RLS and stays server-side.
+- The morning jobs (daily sync, weekly audit and index check) run on
+  Cloudflare cron triggers set in `wrangler.jsonc`: at 00:45 UTC for
+  everything due, and every hour for the first update of newly connected
+  websites. Each job goes on the `athena-jobs` queue and runs in its own
+  invocation, so one slow site can't hold up the others. Nothing else needs
+  setting up.
+- Per-minute request limits use the rate limiting bindings in
+  `wrangler.jsonc`; they need no setup either.
+- Keep development and preview databases separate from production. `pnpm dev`
+  uses a local copy of the database, never the live one.
+- D1 has no public API. Only the Worker reaches the database, through its
+  binding, so protect access to the Cloudflare account itself.
 - Sign-up is open by default. With it closed, Google sign-in is limited to the
   people in Settings, People and sign-up, which only the installation owner
   can manage. Users create private workspaces and
@@ -47,6 +52,22 @@ See [SECURITY.md](../SECURITY.md) for the access model and checks.
 Apply new migrations with `pnpm db:migrate` before deploying a version that
 reads new columns. A migration that removes a table goes after the deploy
 instead, once no running code reads it.
+
+### Moving an older Postgres installation to D1
+
+Earlier versions kept their data in Postgres (usually Supabase). After
+`pnpm db:migrate` has created the tables in D1, write the old data out as SQL
+files:
+
+```bash
+POSTGRES_URL=postgres://... pnpm exec tsx scripts/copy-from-postgres.ts .local/d1-copy
+```
+
+Load each file in order with
+`pnpm exec wrangler d1 execute athena --remote --file .local/d1-copy/000.sql`
+(then `001.sql` and so on), and compare the row counts in `counts.json`. The
+script never writes to Postgres. The files hold your data, so keep them out
+of the repository.
 
 ## The website
 

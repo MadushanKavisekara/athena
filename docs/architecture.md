@@ -3,7 +3,8 @@
 [Back to the README](../README.md)
 
 Built with TanStack Start, React 19, Tailwind v4 and Tremor Raw, with Drizzle
-on Supabase Postgres, hosted on Cloudflare Workers (Postgres through Hyperdrive).
+on Cloudflare D1 (SQLite), hosted on Cloudflare Workers. The morning jobs run
+on Cloudflare cron triggers and a Cloudflare Queue.
 
 ## The data model
 
@@ -45,17 +46,18 @@ are bounded snapshots of keywords, link relationships and SERPs, not daily
 headline metrics. Provider estimates never overwrite GSC or GA4 observations.
 
 `seo_data_connections` stores encrypted credentials, last checked account
-prices and a daily limit per signed-in person and workspace. The two new tables
-have RLS enabled, with access through authenticated server code. Every new
+prices and a daily limit per signed-in person and workspace. Both tables are
+reached only through authenticated server code. Every new
 action resolves the current user and active workspace before reading or writing.
 All users share one hosted database. Each workspace has an `owner_email`
 referencing `app_users.email`. Users only list, open and mutate their own
 workspaces, including Google connections, imports and background jobs.
 Bing credentials and AI referral settings use keys scoped to the signed-in user.
 
-An estimate creates a quoted request. Collection locks its connection row,
-checks expiry, connection revision and remaining budget, then marks the request
-running before making one provider call. Repeated submissions reuse that id.
+An estimate creates a quoted request. Collection checks expiry, connection
+revision and remaining budget, then marks the request running in one
+conditional update (so two tabs can't both spend the last of the budget)
+before making one provider call. Repeated submissions reuse that id.
 The ledger reserves the price for the maximum requested rows and later records
 the actual reported cost. Ambiguous failures retain the reservation until the
 user reconciles it against provider usage. No automatic paid retry runs.
@@ -122,11 +124,12 @@ at mutation entry points. `getWorkspaces()` and `getWorkspaceById()` filter by t
 same owner. The active cookie and submitted ids never grant access. Platform
 administration does not let the operator browse another user's workspaces.
 Server-only sync code processes saved connections using each workspace's owner.
-RLS closes the public Supabase API; server authorization enforces user isolation.
+D1 has no public API, only the Worker's binding; server authorization enforces
+user isolation.
 
-The migration preserves existing ids and assigns current workspaces and legacy
-shared settings to the original installation owner. A database with existing
-workspaces and no owner fails the migration rather than exposing those records.
+Every workspace must have an owner: the database refuses one without. Moving
+an older Postgres installation to D1 (see [deployment](deployment.md)) keeps
+existing ids and owners.
 Removing a person sets `app_users.active` to false, preserving workspaces and
 provider history for later reapproval.
 
@@ -177,7 +180,7 @@ src/
     google/ bing/ posthog/   API clients
     sync/              the daily sync
     jobs/              the morning schedule, weekly audit and index check
-drizzle/               SQL migrations
+migrations/            SQL migrations (D1)
 marketing/             the Astro marketing site
 scripts/               seed, sync, audit runner and tests
 ```

@@ -8,8 +8,10 @@ maintainers have no built-in account or access to your installation.
 
 1. Clone this repository.
 2. Install Node.js 22.15 or later and pnpm 10.28.2. Run `pnpm install --frozen-lockfile`.
-3. Create your own Postgres database. Supabase is supported. Use its transaction
-   pooler for `DATABASE_URL` and session pooler for `DIRECT_URL`.
+3. Create the local copy of the database with `pnpm db:migrate:local`. The
+   database is Cloudflare D1; under `pnpm dev` it lives in `.wrangler/state`
+   and needs no account. You create the hosted database later, as described
+   in [deployment](deployment.md).
 4. Copy `.env.example` to `.env.local`. Set `APP_URL` to `http://localhost:3000`
    locally, or your exact HTTPS origin when hosted. Other hosts are rejected for
    sign-in, account connections and requests that carry cookies.
@@ -21,7 +23,7 @@ maintainers have no built-in account or access to your installation.
    Console, Analytics Data and Analytics Admin APIs. Set the client ID and
    secret in `.env.local`. Register these callback paths on your app origin:
    `/api/auth/login/callback` and `/api/auth/google/callback`.
-7. Run `pnpm db:migrate`, then `pnpm db:bootstrap your-google-email@example.com`.
+7. Run `DATABASE=local pnpm db:bootstrap your-google-email@example.com`.
    Bootstrap creates the specified owner and channel definitions. It creates
    no workspaces or Google connections, and cannot replace an existing owner.
 8. Run `pnpm dev`, sign in with that Google account and click **New workspace**.
@@ -41,10 +43,12 @@ moving your OAuth app into production. Google describes the limits in its
 ## Hosting
 
 Deploy to your own Cloudflare account as described in [deployment](deployment.md).
-Configure the same variables with your production `APP_URL`, both Google
+It needs the Workers Paid plan ($5 a month) for the morning jobs. Run
+`DATABASE=remote pnpm db:bootstrap your-google-email@example.com` once to
+create the owner in the hosted database. Configure the same variables with your production `APP_URL`, both Google
 callback addresses and a unique cron secret. Keep development, preview and
 production databases separate. `wrangler.jsonc` names the hosted copy's custom
-domain and Hyperdrive id: replace both with your own before deploying.
+domain and D1 database id: replace both with your own before deploying.
 
 `PRIVACY_URL` and `TERMS_URL` are optional links to policies for your own
 installation. They have no shared defaults. The optional `marketing/` site
@@ -60,25 +64,26 @@ measurement requires explicit `AUDIT_LOCAL_CHROME=1` and network egress rules
 that block private destinations. It executes the audited website's scripts in
 an isolated browser context, without dashboard cookies or provider credentials.
 
-For migrations use `DIRECT_URL`. The application runtime uses `DATABASE_URL`.
-Apply all migrations before starting a new release, including the request-limit
-table in migration 0007. Authentication fails closed if its database protections
+`pnpm db:migrate` applies migrations to the hosted database and
+`pnpm db:migrate:local` to the local copy. Apply all migrations before starting
+a new release. Authentication fails closed if its database protections
 are unavailable. Production requires a valid `APP_URL`, Google client details,
 a session secret of at least 32 bytes and a 32-byte encryption key. A configured
 cron secret must also contain at least 32 bytes.
 
-Request limits use atomic database counters, so multiple workers share the same
-quota. On Cloudflare, `wrangler.jsonc` sets `TRUSTED_PROXY_IP_HEADER` to
+Per-minute request limits use Cloudflare's rate limiter, set in
+`wrangler.jsonc`. Longer windows (sign-in attempts, uploads, jobs) use atomic
+database counters, so multiple workers share the same quota. On Cloudflare, `wrangler.jsonc` sets `TRUSTED_PROXY_IP_HEADER` to
 `cf-connecting-ip`, which Cloudflare always overwrites. On another host, set
 it only when your reverse proxy overwrites that header and direct access to
 the server is blocked. Otherwise public
 sign-in requests share one installation bucket. Use the hosting provider's
 traffic controls for protection before requests reach the application.
 
-RLS closes Supabase's public Data API, while the server connects as the database
-owner. Workspace ownership is enforced by authenticated server code within
-one database. Never expose database-owner credentials to a
-browser or give collaborators access to your hosting dashboard.
+D1 has no public API: only your Worker reaches the database, through its
+binding. Workspace ownership is enforced by authenticated server code within
+one database. Never give collaborators access to your Cloudflare account,
+since it can read and change the database.
 
 ## Users and data
 

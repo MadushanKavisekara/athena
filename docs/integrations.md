@@ -27,18 +27,19 @@ Bing uses one Bing Webmaster Tools API key for all workspaces, entered in
 Settings, Integrations and stored encrypted. Each workspace then picks its site from the
 account's verified list.
 
-A GitHub Actions workflow (`.github/workflows/morning-jobs.yml`) runs
-`scripts/run-jobs.ts` once a day at 00:45 UTC. It works out what is due and
-runs each job in turn: the daily update for
-every connected source, and a weekly audit and index check (see
-`src/lib/jobs/schedule.ts`). The `/api/cron/sync` and `/api/cron/job`
+A Cloudflare cron trigger runs the morning schedule once a day at 00:45 UTC.
+It works out what is due and puts each job on a Cloudflare Queue, which runs
+them one per invocation: the daily update for every connected source, and a
+weekly audit and index check (see `src/server/jobs.ts` and
+`src/lib/jobs/schedule.ts`). A second trigger runs every hour and queues only
+the first update of websites that have just connected. The `/api/cron/sync` and `/api/cron/job`
 routes do the same work over HTTP and require `CRON_SECRET`. Sources that failed last time are
 retried, failures and weekly results land in the owner's notification bell,
 and Sync now in Settings, Integrations pulls immediately. The Search Console update
 also fills keyword positions from `gsc_query_daily` with source `gsc`, below
 CSV and manual.
 
-See [deployment](deployment.md) for database connections and production settings.
+See [deployment](deployment.md) for the database and production settings.
 
 ## AI search through DataForSEO
 

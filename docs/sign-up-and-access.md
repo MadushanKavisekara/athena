@@ -1,7 +1,7 @@
 # Sign-up and access
 
 Each person signs in with their own Google account and creates private
-workspaces. All workspaces in an installation share one Postgres database,
+workspaces. All workspaces in an installation share one database,
 but other users cannot open or change them.
 
 ## Open sign-up (the default)
