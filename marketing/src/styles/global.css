@@ -104,8 +104,8 @@ body {
 
 /*
  * The hero and the app inside it are always dark, in both site themes: the
- * section carries the app's dark theme, and the dark block runs behind the
- * whole product window, so no line crosses it.
+ * section carries the app's dark theme, and the dark block runs down to the
+ * middle of the product window, where the page's own colour takes over.
  */
 .hero {
   color: var(--fg);
@@ -125,27 +125,11 @@ body {
   --color-blue-600: var(--accent-hover);
   --color-channel-organic: var(--accent);
 }
-/*
- * The blue glow from the share image (og-athena.png), measured from it:
- * the app's dark accent at the top centre, fading through deep blue to the
- * dark band colour just above the product window. It is about 0.83 of the
- * width across and, like the picture, fades out where the product starts.
- */
-.hero-photo {
-  bottom: 0;
-  --glow-height: 600px;
-  background:
-    radial-gradient(var(--glow-width, 82.5%) var(--glow-height) at 50% 0,
-      #4d7cff 0%, #3364ef 30%, #2959e9 42%, #1f49c1 55%, #1b40aa 61%, #163892 67%,
-      #142e7b 73%, #112562 79%, #0c1d4b 85%, #081331 91%, #0e0e0e 100%)
-    #0e0e0e;
-}
-/* A phone is narrow and tall, so the glow is widened to stay a broad wash. */
-@media (max-width: 639px) { .hero-photo { --glow-width: 170%; --glow-height: 560px; } }
-
-/* On the blue everything is white, as on the share image. */
-.hero .hero-title { color: #fff; }
-.hero .hero-text { color: rgb(255 255 255 / 78%); }
+.hero-photo { bottom: 300px; background: #0e0e0e; }
+@media (min-width: 640px) { .hero-photo { bottom: 370px; } }
+@media (min-width: 1024px) { .hero-photo { bottom: 410px; } }
+.hero .hero-title { color: var(--fg); }
+.hero .hero-text { color: var(--fg-3); }
 /* The announcement above the headline: a small "New" badge and a line of
    text, no box around it. */
 .hero-announce {
@@ -154,29 +138,27 @@ body {
   gap: 0.55rem;
   font-size: 14px;
   font-weight: 500;
-  color: rgb(255 255 255 / 85%);
+  color: var(--fg-2);
   transition: color 120ms ease;
 }
-.hero-announce:hover { color: #fff; }
-.hero-announce-arrow { color: rgb(255 255 255 / 60%); transition: translate 160ms ease, color 120ms ease; }
-.hero-announce:hover .hero-announce-arrow { color: #fff; translate: 2px 0; }
+.hero-announce:hover { color: var(--fg); }
+.hero-announce-arrow { color: var(--muted); transition: translate 160ms ease, color 120ms ease; }
+.hero-announce:hover .hero-announce-arrow { color: var(--fg); translate: 2px 0; }
 .hero-announce-badge {
   border-radius: 6px;
   padding: 2px 7px;
   font-size: 12px;
   font-weight: 600;
-  color: #1f49c1;
-  background: #fff;
-}
-/* On the blue: a white main button and a see-through second one. */
-.hero .hero-btn-primary { color: #0e0e0e; background: #fff; box-shadow: none; }
-.hero .hero-btn-primary:hover { background: rgb(255 255 255 / 88%); }
-.hero-btn-secondary {
   color: #fff;
-  background: rgb(255 255 255 / 10%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+  background: #2557e8;
 }
-.hero-btn-secondary:hover { background: rgb(255 255 255 / 16%); }
+/* The second hero button: the app's plain secondary button. */
+.hero-btn-secondary {
+  color: var(--fg);
+  background: var(--input-bg);
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--button-shadow);
+}
+.hero-btn-secondary:hover { background: var(--surface-hover); }
 
 /* The small points under the button: an icon and words. */
 .hero-point {
@@ -185,9 +167,9 @@ body {
   gap: 0.4rem;
   font-size: 14px;
   font-weight: 500;
-  color: rgb(255 255 255 / 72%);
+  color: var(--fg-3);
 }
-.hero-point svg { color: rgb(255 255 255 / 55%); }
+.hero-point svg { color: var(--muted); }
 .hero .product-window { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); }
 
 /* Bands that stay dark in both themes: open source, the closing call, the footer. */
