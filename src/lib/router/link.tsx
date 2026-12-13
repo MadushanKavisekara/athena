@@ -14,6 +14,9 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
 
 /** A link inside the app: navigates without a full page load. */
 export default function Link({ href, prefetch, replace, scroll, ...rest }: Props) {
+  // Server routes (signing in, connecting Google) aren't pages: the router
+  // would show "Page not found", so these load the address in full.
+  if (href.startsWith("/api/")) return <a {...rest} href={href} />
   // The router accepts a ready-made href in place of a typed `to`.
   const props = {
     ...rest,
