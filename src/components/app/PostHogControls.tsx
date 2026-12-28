@@ -7,6 +7,7 @@ import { connectPostHog, disconnectPostHog } from "@/actions/posthog"
 import { syncSourceNow } from "@/actions/sync"
 import type { PostHogSummary } from "@/lib/posthog/credentials"
 import { StatusMessage, type Status } from "./StatusMessage"
+import { VisitorSetupForm } from "./visitors/VisitorSetupForm"
 
 const REGION_LABEL = { us: "US Cloud", eu: "EU Cloud" } as const
 
@@ -45,8 +46,9 @@ export function PostHogControls({ workspaceId, summary }: { workspaceId: string;
         <Input id="posthog-key" name="apiKey" type="password" autoComplete="off" required className="mt-1.5" placeholder="phx_..." />
         <p className="mt-1.5 text-xs text-(--muted-2)">
           In PostHog, open Settings, then Personal API keys, then Create personal API key. Give it
-          the <span className="font-medium text-(--fg-3)">Query Read</span> permission for this
-          project. The project ID is in Settings, Project.
+          the <span className="font-medium text-(--fg-3)">Query Read</span> and{" "}
+          <span className="font-medium text-(--fg-3)">Session recording Read</span> permissions for
+          this project. The project ID is in Settings, Project.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -56,7 +58,7 @@ export function PostHogControls({ workspaceId, summary }: { workspaceId: string;
         <StatusMessage state={state} />
       </div>
       <p className="text-xs text-(--muted-2)">
-        Athena reads daily visit counts and never changes anything in PostHog. The first
+        Athena reads visits, bookings and recordings and never changes anything in PostHog. The first
         connection loads up to 16 months of history, which can take a minute.
       </p>
     </form>
@@ -85,6 +87,7 @@ export function PostHogControls({ workspaceId, summary }: { workspaceId: string;
           <StatusMessage state={removeStatus} />
         </div>
       )}
+      {summary.connected && <VisitorSetupForm workspaceId={workspaceId} />}
       {summary.connected ? (
         <details>
           <summary className="cursor-pointer text-sm font-medium">Replace the key or project</summary>

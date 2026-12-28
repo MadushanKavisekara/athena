@@ -73,6 +73,7 @@ milliseconds, booleans as 0/1 and JSON as text.
 | `pnpm test:manual-entry` | Manual entry rules |
 | `pnpm test:outcomes` | Content aggregation |
 | `pnpm test:posthog` | PostHog connection and daily update |
+| `pnpm test:visitors` | Visitors, results and recordings, and which pages a website shows |
 | `pnpm test:ai-search` | AI citation checks, AI Visibility, AI Overviews, weekly check |
 | `pnpm test:content-board` | Writing board moves and dates |
 | `pnpm test:audit` | Audit rules and scoring |

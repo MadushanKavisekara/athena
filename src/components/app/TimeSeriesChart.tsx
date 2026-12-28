@@ -76,6 +76,8 @@ type Props = {
    * day with a full week behind it. They are not drawn.
    */
   leadIn?: number
+  /** For counts of people or things: the scale never goes below steps of one. */
+  wholeNumbers?: boolean
 }
 
 export type ValueFormat = "compact" | "number" | "percent" | "position"
@@ -86,7 +88,7 @@ export type ValueFormat = "compact" | "number" | "percent" | "position"
  * share the same grid lines and fill the same height.
  */
 const TICK_COUNT = 5
-function niceScale(values: number[]): { domain: [number, number]; ticks: number[] } | undefined {
+function niceScale(values: number[], whole = false): { domain: [number, number]; ticks: number[] } | undefined {
   if (values.length === 0) return undefined
   const low = Math.min(...values)
   const high = Math.max(...values)
@@ -96,6 +98,8 @@ function niceScale(values: number[]): { domain: [number, number]; ticks: number[
   for (let attempt = 0; attempt < 8; attempt++) {
     for (const m of [1, 2, 2.5, 5]) {
       const step = m * power
+      // People and bookings come in ones: a scale of 0.25 would repeat labels.
+      if (whole && !Number.isInteger(step)) continue
       const from = Math.max(0, Math.floor((low - pad) / step) * step)
       const to = from + intervals * step
       if (to >= high + pad / 2) {
@@ -129,6 +133,7 @@ export function TimeSeriesChart({
   smooth,
   legend = "bottom",
   leadIn = 0,
+  wholeNumbers = false,
 }: Props) {
   const valueFormatter = FORMATTERS[format]
   // Scale labels: whole numbers under 10,000 ("1,050"), so a round step never
@@ -180,7 +185,7 @@ export function TimeSeriesChart({
     if (!tight) return undefined
     const keys = series.filter((s) => (s.axis ?? "left") === axis).map((s) => `${s.key}__avg`)
     const values = plotted.flatMap((point) => keys.map((k) => point[k]).filter((v): v is number => typeof v === "number"))
-    return niceScale(values)
+    return niceScale(values, wholeNumbers)
   }
   const leftScale = axisScale("left")
   const rightScale = axisScale("right")
@@ -256,6 +261,7 @@ export function TimeSeriesChart({
             axisLine={false}
             tick={{ fontSize: 11.5, fill: "var(--dim)" }}
             tickFormatter={axisFormatter}
+            allowDecimals={!wholeNumbers}
             reversed={reverseY}
             domain={reverseY ? [1, "auto"] : leftScale?.domain}
             ticks={reverseY ? undefined : leftScale?.ticks}
@@ -272,6 +278,7 @@ export function TimeSeriesChart({
               axisLine={false}
               tick={{ fontSize: 11.5, fill: "var(--dim)" }}
               tickFormatter={axisFormatter}
+              allowDecimals={!wholeNumbers}
               domain={rightScale?.domain}
               ticks={rightScale?.ticks}
               allowDataOverflow={Boolean(rightScale)}

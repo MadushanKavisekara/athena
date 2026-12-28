@@ -5,10 +5,13 @@ import type { ResolvedFilters } from "@/lib/searchParams"
 export function PageHeader({
   title,
   filters,
+  comparison = true,
   actions,
 }: {
   title: string
   filters?: ResolvedFilters
+  /** Off on pages that show no change against another period. */
+  comparison?: boolean
   actions?: React.ReactNode
 }) {
   return (
@@ -26,6 +29,7 @@ export function PageHeader({
               preset={filters.preset}
               compareMode={filters.compareMode}
               range={filters.range}
+              comparison={comparison}
             />
           </Suspense>
         )}

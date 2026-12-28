@@ -16,10 +16,12 @@ export function DateRangeFilter({
   preset,
   compareMode,
   range,
+  comparison = true,
 }: {
   preset: string
   compareMode: CompareMode
   range: { from: string; to: string }
+  comparison?: boolean
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -53,7 +55,7 @@ export function DateRangeFilter({
         </SelectContent>
       </Select>
 
-      <Select
+      {comparison && <Select
         value={compareMode}
         onValueChange={(v) => update("compare", v)}
       >
@@ -67,7 +69,7 @@ export function DateRangeFilter({
           <SelectItem value="previous">vs. previous period</SelectItem>
           <SelectItem value="year">vs. same period last year</SelectItem>
         </SelectContent>
-      </Select>
+      </Select>}
 
       <span className="hidden text-xs tabular-nums text-(--muted-2) lg:inline dark:text-(--muted-2)">
         {formatRange(range)}

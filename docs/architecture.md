@@ -51,6 +51,9 @@ The database keeps only what can't be fetched again:
   (`src/db/keywordPositions.ts`),
 - everything people type or upload.
 
+Visitors, results and recordings are not stored either: `src/lib/visitors/`
+asks the website's PostHog project when a page opens.
+
 Search terms and pages are not stored. `src/lib/searchDetail.ts` asks Search
 Console and Bing for them when a page needs them (`googleRows()`,
 `bingRows()`, `getDimensionWithChange()`). `siteSearchConsole()` uses the

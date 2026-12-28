@@ -27,6 +27,7 @@ import * as settingsActions from "./settings"
 import * as sidebarActions from "./sidebar"
 import * as syncActions from "./sync"
 import * as tableImportActions from "./tableImport"
+import * as visitorsActions from "./visitors"
 import * as workspaceActions from "./workspace"
 import * as workspacesActions from "./workspaces"
 
@@ -58,6 +59,7 @@ export const actionModules: Record<string, Record<string, unknown>> = {
   "sidebar": sidebarActions,
   "sync": syncActions,
   "tableImport": tableImportActions,
+  "visitors": visitorsActions,
   "workspace": workspaceActions,
   "workspaces": workspacesActions,
 }

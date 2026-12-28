@@ -29,6 +29,9 @@ importers:
       '@fontsource/geist-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@posthog/rrweb-replay':
+        specifier: 0.0.18
+        version: 0.0.18
       '@radix-ui/react-checkbox':
         specifier: ^1.3.11
         version: 1.3.11(@types/react-dom@19.2.5(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1486,6 +1489,28 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
+  '@posthog/rrdom@0.0.60':
+    resolution: {integrity: sha512-gYc3d4XkGQ+2Pn27Bl9WZYOs/We6inEPYZIdgfdyKXqE3kq+4IISLynLgoHRd6Kc2orYJXtxnqA6XrSm4VsszQ==}
+    deprecated: This package is now inlined in posthog-js - https://www.npmjs.com/package/posthog-js
+
+  '@posthog/rrweb-replay@0.0.18':
+    resolution: {integrity: sha512-7b4A4tsEky8Lc/v1U0lSpIUJ2H0phhWQoMzcv7BbX5nJHr80K0KLydmUFjOy9zF7GcVBBeg0OnxPXAvAKLjJOA==}
+
+  '@posthog/rrweb-snapshot@0.0.60':
+    resolution: {integrity: sha512-3NaJD2NmXLAlw/H7YqAT/KP6fbzTBmba84gAmfyfzXtyQjNPaoqhSQjAcQp1reAym7fVfjDw1Au12VGsxBroTg==}
+    deprecated: This package is now inlined in posthog-js - https://www.npmjs.com/package/posthog-js
+
+  '@posthog/rrweb-types@0.0.60':
+    resolution: {integrity: sha512-YypH883sy7HwgFFgxrGzgij2dHxb2C7U/TEgLTKJsjihDKA+TclaZkMJbVl32VTZWb+Qlpq+PXk37GnZxd4+qQ==}
+    deprecated: This package is now inlined in posthog-js - https://www.npmjs.com/package/posthog-js
+
+  '@posthog/rrweb-utils@0.0.60':
+    resolution: {integrity: sha512-o9jwkHJwRc1p8lHVR46bnTdAQY5/fUPhLjb3lUO6HW+mH6VSg8QT9Qy51yjohWUOGclqeF1uBjRlX49mQAIaQQ==}
+    deprecated: This package is now inlined in posthog-js - https://www.npmjs.com/package/posthog-js
+
+  '@posthog/rrweb@0.0.60':
+    resolution: {integrity: sha512-RUjZMILdFv6DN7OUb72E/5uLuSid1vbqSXKO9v+7PATixkIzum8dsmq1C1BED3vEiswoUf4cfIM5yFOobHfZ/A==}
+
   '@radix-ui/number@1.1.3':
     resolution: {integrity: sha512-Road2bidD0uu/1BGDOWNdPI06g0lIRy6IF9GZcIrDK2KGItfor8IQwQa+yM2ERgHM1MmHxaxpTzk0/Jp42lNfA==}
 
@@ -2345,6 +2370,9 @@ packages:
   '@tybys/wasm-util@0.10.3':
     resolution: {integrity: sha512-F3fo1MYrRJYL3zER0OUOmkutjr1Vp23m7OsSgp7nq4SP6OqX6C/56XFIPAl5bt3zaBRjmW7SGz3u/6LwFpYcOg==}
 
+  '@types/css-font-loading-module@0.0.7':
+    resolution: {integrity: sha512-nl09VhutdjINdWyXxHWN/w9zlNCfr60JUqJbd24YXUuCwgeL0TpFSdElCwb6cxfB6ybE19Gjj4g0jsgkXxKv1Q==}
+
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
 
@@ -2404,6 +2432,9 @@ packages:
 
   '@types/papaparse@5.5.2':
     resolution: {integrity: sha512-gFnFp/JMzLHCwRf7tQHrNnfhN4eYBVYYI897CGX4MY1tzY9l2aLkVyx2IlKZ/SAqDbB3I1AOZW5gTMGGsqWliA==}
+
+  '@types/postcss-safe-parser@5.0.4':
+    resolution: {integrity: sha512-5zGTm1jsW3j4+omgND1SIDbrZOcigTuxa4ihppvKbLkg2INUGBHV/fWNRSRFibK084tU3fxqZ/kVoSIGqRHnrQ==}
 
   '@types/react-dom@19.2.5':
     resolution: {integrity: sha512-fMPwH9v7r/pp43yUd2/Mbiex5KouJwwR3dzHkhLREUC6764VyDsqxhAxv6OFEYR1RhjOyD1naqba8ECDBe7ZQg==}
@@ -2539,6 +2570,9 @@ packages:
   '@vscode/l10n@0.0.18':
     resolution: {integrity: sha512-KYSIHVmslkaCDyw013pphY+d7x1qV8IZupYfeIfzNA+nsaWHbn5uPuQRvdRFsa9zFzGeudPuoGoZ1Op4jrJXIQ==}
 
+  '@xstate/fsm@1.6.5':
+    resolution: {integrity: sha512-b5o1I6aLNeYlU/3CPlj/Z91ybk1gUsKT+5NAJI+2W4UjvS5KLG28K9v5UvNoFVjHV8PajVZ00RH3vnjyQO7ZAw==}
+
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
@@ -2643,6 +2677,10 @@ packages:
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
+
+  base64-arraybuffer@1.0.2:
+    resolution: {integrity: sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==}
+    engines: {node: '>= 0.6.0'}
 
   baseline-browser-mapping@2.11.20:
     resolution: {integrity: sha512-H0ulySigv6icDJ1F7SjtdCD6PrhTpdYCmP0CactWy1+ekh0AFd0o1Wn5T8b+hnTmdBx19u9yhL6wvCylXMY7zw==}
@@ -3718,6 +3756,9 @@ packages:
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
 
+  mitt@3.0.1:
+    resolution: {integrity: sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw==}
+
   mrmime@2.0.1:
     resolution: {integrity: sha512-Y3wQdFg2Va6etvQ5I82yUhGdsKrcYox6p7FfL1LbK2J4V01F9TGlepTIhnK24t7koZibmg82KGglhA1XK5IsLQ==}
     engines: {node: '>=10'}
@@ -3920,6 +3961,12 @@ packages:
     resolution: {integrity: sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg==}
     engines: {node: '>=20'}
     hasBin: true
+
+  postcss-safe-parser@7.1.0:
+    resolution: {integrity: sha512-1WzZxRLaAFwEh6Do+zyGpjWV3nGJNxxhuh7Ubu/q1ICImMgZJnLwhoaEpRbG4pJppp2Y1ncL9ffA2f+LhrefQg==}
+    engines: {node: '>=18.0'}
+    peerDependencies:
+      postcss: ^8.4.31
 
   postcss@8.5.28:
     resolution: {integrity: sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A==}
@@ -5956,6 +6003,36 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
+  '@posthog/rrdom@0.0.60':
+    dependencies:
+      '@posthog/rrweb-snapshot': 0.0.60
+
+  '@posthog/rrweb-replay@0.0.18':
+    dependencies:
+      '@posthog/rrweb': 0.0.60
+      '@posthog/rrweb-types': 0.0.60
+
+  '@posthog/rrweb-snapshot@0.0.60':
+    dependencies:
+      '@types/postcss-safe-parser': 5.0.4
+      postcss: 8.5.34
+      postcss-safe-parser: 7.1.0(postcss@8.5.34)
+
+  '@posthog/rrweb-types@0.0.60': {}
+
+  '@posthog/rrweb-utils@0.0.60': {}
+
+  '@posthog/rrweb@0.0.60':
+    dependencies:
+      '@posthog/rrdom': 0.0.60
+      '@posthog/rrweb-snapshot': 0.0.60
+      '@posthog/rrweb-types': 0.0.60
+      '@posthog/rrweb-utils': 0.0.60
+      '@types/css-font-loading-module': 0.0.7
+      '@xstate/fsm': 1.6.5
+      base64-arraybuffer: 1.0.2
+      mitt: 3.0.1
+
   '@radix-ui/number@1.1.3': {}
 
   '@radix-ui/primitive@1.1.7': {}
@@ -6781,6 +6858,8 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  '@types/css-font-loading-module@0.0.7': {}
+
   '@types/d3-array@3.2.2': {}
 
   '@types/d3-color@3.1.3': {}
@@ -6845,6 +6924,10 @@ snapshots:
   '@types/papaparse@5.5.2':
     dependencies:
       '@types/node': 20.19.43
+
+  '@types/postcss-safe-parser@5.0.4':
+    dependencies:
+      postcss: 8.5.34
 
   '@types/react-dom@19.2.5(@types/react@19.2.18)':
     dependencies:
@@ -7032,6 +7115,8 @@ snapshots:
 
   '@vscode/l10n@0.0.18': {}
 
+  '@xstate/fsm@1.6.5': {}
+
   abort-controller@3.0.0:
     dependencies:
       event-target-shim: 5.0.1
@@ -7204,6 +7289,8 @@ snapshots:
   balanced-match@1.0.2: {}
 
   balanced-match@4.0.4: {}
+
+  base64-arraybuffer@1.0.2: {}
 
   baseline-browser-mapping@2.11.20: {}
 
@@ -8205,6 +8292,8 @@ snapshots:
     dependencies:
       brace-expansion: 1.1.21
 
+  mitt@3.0.1: {}
+
   mrmime@2.0.1: {}
 
   ms@2.1.3: {}
@@ -8376,6 +8465,10 @@ snapshots:
   picomatch@4.0.7: {}
 
   playwright-core@1.63.0: {}
+
+  postcss-safe-parser@7.1.0(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
 
   postcss@8.5.28:
     dependencies:

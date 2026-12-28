@@ -20,8 +20,12 @@ import { Route as MainBacklinksRouteImport } from './routes/_main/backlinks'
 import { Route as MainCompetitorsRouteImport } from './routes/_main/competitors'
 import { Route as MainContentRouteImport } from './routes/_main/content'
 import { Route as MainIndexingRouteImport } from './routes/_main/indexing'
+import { Route as MainJourneysRouteImport } from './routes/_main/journeys'
 import { Route as MainOrganicRouteImport } from './routes/_main/organic'
+import { Route as MainRecordingsRouteImport } from './routes/_main/recordings'
+import { Route as MainResultsRouteImport } from './routes/_main/results'
 import { Route as MainSettingsRouteImport } from './routes/_main/settings'
+import { Route as MainVisitorsRouteImport } from './routes/_main/visitors'
 import { Route as ApiWaitlistRouteImport } from './routes/api/waitlist'
 import { Route as ShareTokenRouteImport } from './routes/share.$token'
 import { Route as MainAuditsIndexRouteImport } from './routes/_main/audits/index'
@@ -114,14 +118,34 @@ const MainIndexingRoute = MainIndexingRouteImport.update({
   path: '/indexing',
   getParentRoute: () => MainRoute,
 } as any)
+const MainJourneysRoute = MainJourneysRouteImport.update({
+  id: '/journeys',
+  path: '/journeys',
+  getParentRoute: () => MainRoute,
+} as any)
 const MainOrganicRoute = MainOrganicRouteImport.update({
   id: '/organic',
   path: '/organic',
   getParentRoute: () => MainRoute,
 } as any)
+const MainRecordingsRoute = MainRecordingsRouteImport.update({
+  id: '/recordings',
+  path: '/recordings',
+  getParentRoute: () => MainRoute,
+} as any)
+const MainResultsRoute = MainResultsRouteImport.update({
+  id: '/results',
+  path: '/results',
+  getParentRoute: () => MainRoute,
+} as any)
 const MainSettingsRoute = MainSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => MainRoute,
+} as any)
+const MainVisitorsRoute = MainVisitorsRouteImport.update({
+  id: '/visitors',
+  path: '/visitors',
   getParentRoute: () => MainRoute,
 } as any)
 const ApiWaitlistRoute = ApiWaitlistRouteImport.update({
@@ -327,8 +351,12 @@ export interface FileRoutesByFullPath {
   '/competitors': typeof MainCompetitorsRoute
   '/content': typeof MainContentRoute
   '/indexing': typeof MainIndexingRoute
+  '/journeys': typeof MainJourneysRoute
   '/organic': typeof MainOrganicRoute
+  '/recordings': typeof MainRecordingsRoute
+  '/results': typeof MainResultsRoute
   '/settings': typeof MainSettingsRouteWithChildren
+  '/visitors': typeof MainVisitorsRoute
   '/api/waitlist': typeof ApiWaitlistRoute
   '/share/$token': typeof ShareTokenRoute
   '/data/google': typeof MainDataGoogleRoute
@@ -377,7 +405,11 @@ export interface FileRoutesByTo {
   '/competitors': typeof MainCompetitorsRoute
   '/content': typeof MainContentRoute
   '/indexing': typeof MainIndexingRoute
+  '/journeys': typeof MainJourneysRoute
   '/organic': typeof MainOrganicRoute
+  '/recordings': typeof MainRecordingsRoute
+  '/results': typeof MainResultsRoute
+  '/visitors': typeof MainVisitorsRoute
   '/api/waitlist': typeof ApiWaitlistRoute
   '/share/$token': typeof ShareTokenRoute
   '/': typeof MainIndexRoute
@@ -429,8 +461,12 @@ export interface FileRoutesById {
   '/_main/competitors': typeof MainCompetitorsRoute
   '/_main/content': typeof MainContentRoute
   '/_main/indexing': typeof MainIndexingRoute
+  '/_main/journeys': typeof MainJourneysRoute
   '/_main/organic': typeof MainOrganicRoute
+  '/_main/recordings': typeof MainRecordingsRoute
+  '/_main/results': typeof MainResultsRoute
   '/_main/settings': typeof MainSettingsRouteWithChildren
+  '/_main/visitors': typeof MainVisitorsRoute
   '/api/waitlist': typeof ApiWaitlistRoute
   '/share/$token': typeof ShareTokenRoute
   '/_main/': typeof MainIndexRoute
@@ -483,8 +519,12 @@ export interface FileRouteTypes {
     | '/competitors'
     | '/content'
     | '/indexing'
+    | '/journeys'
     | '/organic'
+    | '/recordings'
+    | '/results'
     | '/settings'
+    | '/visitors'
     | '/api/waitlist'
     | '/share/$token'
     | '/data/google'
@@ -533,7 +573,11 @@ export interface FileRouteTypes {
     | '/competitors'
     | '/content'
     | '/indexing'
+    | '/journeys'
     | '/organic'
+    | '/recordings'
+    | '/results'
+    | '/visitors'
     | '/api/waitlist'
     | '/share/$token'
     | '/'
@@ -584,8 +628,12 @@ export interface FileRouteTypes {
     | '/_main/competitors'
     | '/_main/content'
     | '/_main/indexing'
+    | '/_main/journeys'
     | '/_main/organic'
+    | '/_main/recordings'
+    | '/_main/results'
     | '/_main/settings'
+    | '/_main/visitors'
     | '/api/waitlist'
     | '/share/$token'
     | '/_main/'
@@ -723,6 +771,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainIndexingRouteImport
       parentRoute: typeof MainRoute
     }
+    '/_main/journeys': {
+      id: '/_main/journeys'
+      path: '/journeys'
+      fullPath: '/journeys'
+      preLoaderRoute: typeof MainJourneysRouteImport
+      parentRoute: typeof MainRoute
+    }
     '/_main/organic': {
       id: '/_main/organic'
       path: '/organic'
@@ -730,11 +785,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainOrganicRouteImport
       parentRoute: typeof MainRoute
     }
+    '/_main/recordings': {
+      id: '/_main/recordings'
+      path: '/recordings'
+      fullPath: '/recordings'
+      preLoaderRoute: typeof MainRecordingsRouteImport
+      parentRoute: typeof MainRoute
+    }
+    '/_main/results': {
+      id: '/_main/results'
+      path: '/results'
+      fullPath: '/results'
+      preLoaderRoute: typeof MainResultsRouteImport
+      parentRoute: typeof MainRoute
+    }
     '/_main/settings': {
       id: '/_main/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof MainSettingsRouteImport
+      parentRoute: typeof MainRoute
+    }
+    '/_main/visitors': {
+      id: '/_main/visitors'
+      path: '/visitors'
+      fullPath: '/visitors'
+      preLoaderRoute: typeof MainVisitorsRouteImport
       parentRoute: typeof MainRoute
     }
     '/api/waitlist': {
@@ -1040,8 +1116,12 @@ interface MainRouteChildren {
   MainCompetitorsRoute: typeof MainCompetitorsRoute
   MainContentRoute: typeof MainContentRoute
   MainIndexingRoute: typeof MainIndexingRoute
+  MainJourneysRoute: typeof MainJourneysRoute
   MainOrganicRoute: typeof MainOrganicRoute
+  MainRecordingsRoute: typeof MainRecordingsRoute
+  MainResultsRoute: typeof MainResultsRoute
   MainSettingsRoute: typeof MainSettingsRouteWithChildren
+  MainVisitorsRoute: typeof MainVisitorsRoute
   MainIndexRoute: typeof MainIndexRoute
   MainDataGoogleRoute: typeof MainDataGoogleRoute
   MainKeywordsRankingsRoute: typeof MainKeywordsRankingsRoute
@@ -1066,8 +1146,12 @@ const MainRouteChildren: MainRouteChildren = {
   MainCompetitorsRoute: MainCompetitorsRoute,
   MainContentRoute: MainContentRoute,
   MainIndexingRoute: MainIndexingRoute,
+  MainJourneysRoute: MainJourneysRoute,
   MainOrganicRoute: MainOrganicRoute,
+  MainRecordingsRoute: MainRecordingsRoute,
+  MainResultsRoute: MainResultsRoute,
   MainSettingsRoute: MainSettingsRouteWithChildren,
+  MainVisitorsRoute: MainVisitorsRoute,
   MainIndexRoute: MainIndexRoute,
   MainDataGoogleRoute: MainDataGoogleRoute,
   MainKeywordsRankingsRoute: MainKeywordsRankingsRoute,

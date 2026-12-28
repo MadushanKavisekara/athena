@@ -43,6 +43,9 @@ copy on Cloudflare (Workers Paid, $5 a month). Each website gets a private works
 - Connect your DataForSEO account and explore saved keyword, competitor,
   backlink and SERP research, with the price shown before each search.
 - Connect Google Analytics or PostHog to see visits from search and AI assistants.
+- With PostHog, see visitors, what they read before they act, recordings of
+  their visits, and the bookings, orders, sales, calls, sign-ups or leads your
+  website is there for.
 - Add notes to the charts to explain changes, and share a read-only Overview link.
 
 Data can come from connected accounts, CSV uploads or manual entry.

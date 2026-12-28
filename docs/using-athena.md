@@ -30,7 +30,19 @@ sidebar.
   them on a click (the button shows the most it can cost), or switch on a
   weekly check. Checks can also be logged by hand.
 
+**Website**
+
+These pages read the site's PostHog project live. Choose what counts in
+Settings, Integrations, PostHog; only the pages you need join the menu:
+
+- **Visitors**: how many people came, from where, what they opened and when.
+- **Journeys**: what each person read before pressing your main button.
+- **Bookings** (or Orders, Sales, Calls, Sign-ups, Leads): each one with its
+  value and the visit behind it.
+- **Recordings**: watch visits. PostHog's recorder hides what people type.
+
 **Work**
+
 
 - **Content**: a writing board (Planned, Research, Writing, Review, Published)
   with drag and drop, due dates, priority and blocked cards. A list view too.
