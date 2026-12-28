@@ -16,7 +16,12 @@ export function Steps({ steps }: { steps: { label: string; value: number }[] }) 
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-(--raised)" aria-hidden>
             <div className="h-full rounded-full bg-(--accent)" style={{ width: `${Math.min(1, step.value / first) * 100}%`, minWidth: step.value ? 4 : 0 }} />
           </div>
-          {i > 0 && <p className="mt-1 text-xs text-(--dim)">{share(step.value, steps[i - 1].value)} of the step above</p>}
+          {i > 0 && (
+            <p className="mt-1 text-xs text-(--dim)">
+              {/* People can land on a later page directly, so a step can be bigger than the one above. */}
+              {step.value > steps[i - 1].value ? "Some people came straight here" : `${share(step.value, steps[i - 1].value)} of the step above`}
+            </p>
+          )}
         </li>
       ))}
     </ol>
