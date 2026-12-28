@@ -76,7 +76,8 @@ DataForSEO's published prices (`DEFAULT_AI_PRICES`). Run `pnpm test:ai-search`.
 
 For sites that use PostHog instead of, or as well as, Google Analytics. Open
 **Settings > Integrations > PostHog**, choose US or EU Cloud, and enter the
-project ID and a personal API key with the **Query Read** permission. Athena
+project ID and a personal API key with the **Query Read** and **Session
+recording Read** permissions. Athena
 runs a tiny test query before saving, then loads up to 16 months of history.
 The key is stored encrypted per workspace (`settings` key `posthog:<id>`) and
 only the region and project ID reach the browser.
@@ -88,6 +89,30 @@ entry referring domain matches the AI referrer list become `ai_sessions` and
 the landing page kept for the AI Search breakdown. Referrer rules that include
 a path (such as `bing.com/chat`) are skipped, because PostHog keeps only the
 host and they would count ordinary Bing searches.
+
+### Visitors, results and recordings
+
+The Website section of the menu reads the same project live, and stores none
+of it. **What to count**, under the PostHog connection, decides which pages a
+website has:
+
+| Page | Shows once |
+| --- | --- |
+| Visitors, Recordings | PostHog is connected |
+| Journeys | a button is chosen |
+| Bookings, Orders, Sales, Calls, Sign-ups or Leads | someone picks what people should do here, and the event sent for each one |
+
+Nothing is chosen automatically, because it depends on the business. The
+choices are saved under the `settings` key `visitors:<id>`. Send events without
+names or contact details; the form takes a link to the place that has them.
+
+Recordings also need the **Session recording Read** permission. They are
+fetched when opened, played in the page and never saved. Answers from PostHog
+are kept in the server's memory for five minutes. Implementation:
+[questions](../src/lib/visitors/queries.ts), [answers](../src/lib/visitors/load.ts),
+[menu](../src/lib/visitors/pages.ts). Run `pnpm test:visitors`.
+
+### Daily figures
 
 PostHog figures are written with source `posthog`, one step below GA4, so a
 site with both keeps Google Analytics' numbers and its assistant breakdown.

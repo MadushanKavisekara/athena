@@ -33,6 +33,10 @@ export const SwordIcon = (p: IconProps) => <Icon {...p}><path d="m3 13 3-3M2.5 1
 export const LinkIcon = (p: IconProps) => <Icon {...p}><path d="M7 9a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.7.7M9 7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.7-.7" /></Icon>
 export const CalendarIcon = (p: IconProps) => <Icon {...p}><rect x="2.5" y="3.5" width="11" height="10" rx="2" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></Icon>
 export const ResultsIcon = (p: IconProps) => <Icon {...p}><path d="M2.5 4h7M2.5 7.5h5M2.5 11h4" /><circle cx="11.5" cy="10" r="2" /><path d="m13 11.5 1.2 1.2" /></Icon>
+export const PeopleIcon = (p: IconProps) => <Icon {...p}><circle cx="6" cy="5.5" r="2.5" /><path d="M1.8 13.2a4.3 4.3 0 0 1 8.4 0M10.6 3.3a2.5 2.5 0 0 1 0 4.4M12.2 9.8a4.3 4.3 0 0 1 2 3.4" /></Icon>
+export const RouteIcon = (p: IconProps) => <Icon {...p}><circle cx="3.8" cy="12.2" r="1.6" /><circle cx="12.2" cy="3.8" r="1.6" /><path d="M5.4 12.2h5.1a2.1 2.1 0 0 0 0-4.2h-5a2.1 2.1 0 0 1 0-4.2h5.1" /></Icon>
+export const BookingIcon = (p: IconProps) => <Icon {...p}><rect x="2.5" y="3.5" width="11" height="10" rx="2" /><path d="M5.5 2v3M10.5 2v3M5.8 9.3l1.6 1.6 3-3.2" /></Icon>
+export const PlayIcon = (p: IconProps) => <Icon {...p}><rect x="2" y="3" width="12" height="10" rx="2" /><path d="M6.8 6v4l3.2-2z" /></Icon>
 export const BookmarkIcon = (p: IconProps) => <Icon {...p}><path d="M4.5 2.5h7v11L8 11l-3.5 2.5z" /></Icon>
 export const GearIcon = ({ className }: IconProps) => (
   // A real cog: drawn on a 24-unit grid, so its stroke is set to match the

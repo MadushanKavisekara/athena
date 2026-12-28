@@ -23,6 +23,19 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
+    // Live from the website's PostHog project. Each page shows only once a
+    // website has set it up (src/lib/visitors/pages.ts).
+    id: "website",
+    section: "Website",
+    items: [
+      { name: "Visitors", href: "/visitors" },
+      { name: "Journeys", href: "/journeys" },
+      // Named after what the website counts: Bookings, Orders, Calls and so on.
+      { name: "Results", href: "/results" },
+      { name: "Recordings", href: "/recordings" },
+    ],
+  },
+  {
     id: "work",
     section: "Work",
     items: [

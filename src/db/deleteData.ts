@@ -52,6 +52,7 @@ function workspaceStatements(workspaceId: string): BatchStatement[] {
     db.delete(settings).where(or(
       eq(settings.key, `audit_config:${workspaceId}`),
       eq(settings.key, `posthog:${workspaceId}`),
+      eq(settings.key, `visitors:${workspaceId}`),
       ...aiTrackerSettingKeys(workspaceId).map((key) => eq(settings.key, key)),
     )),
   ]

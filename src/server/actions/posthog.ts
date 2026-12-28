@@ -8,6 +8,7 @@ import { setConnectionState } from "@/db/connections"
 import { isPostHogRegion, runHogQL } from "@/lib/posthog/api"
 import { deletePostHogCredentials, savePostHogCredentials } from "@/lib/posthog/credentials"
 import { runSourceSync } from "@/lib/sync/runSync"
+import { forgetVisitors } from "@/lib/visitors/load"
 import type { ActionResult } from "./metrics"
 
 /**
@@ -38,6 +39,7 @@ export async function connectPostHog(
   }
 
   await savePostHogCredentials(workspaceId, credentials)
+  forgetVisitors(workspaceId)
   await setConnectionState({ workspaceId, provider: "posthog", status: "configured", config: { region, projectId }, lastError: null })
 
   let message = "PostHog connected. Visits update every morning."

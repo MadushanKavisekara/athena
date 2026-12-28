@@ -5,6 +5,7 @@ import { useRouter as useTanstackRouter } from "@tanstack/react-router"
 import { usePathname } from "@/lib/router/navigation"
 import {
   AuditIcon,
+  BookingIcon,
   BookmarkIcon,
   CalendarIcon,
   ChartIcon,
@@ -13,7 +14,10 @@ import {
   GoogleIcon,
   KeyIcon,
   LinkIcon,
+  PeopleIcon,
+  PlayIcon,
   ResultsIcon,
+  RouteIcon,
   SearchIcon,
   SparkIcon,
   SwordIcon,
@@ -33,6 +37,10 @@ const NAV_ICONS = {
   "/": ChartIcon,
   "/organic": SearchIcon,
   "/ai-search": SparkIcon,
+  "/visitors": PeopleIcon,
+  "/journeys": RouteIcon,
+  "/results": BookingIcon,
+  "/recordings": PlayIcon,
   "/content": DocIcon,
   "/audits": AuditIcon,
   "/indexing": GoogleIcon,
@@ -145,7 +153,8 @@ export function Sidebar({
 /**
  * After the first page has settled, load the main pages' data in the
  * background, one at a time, so the first click on each is instant too. The
- * research explorers are left out (heavier, and rarely opened in a row).
+ * research explorers are left out (heavier, and rarely opened in a row), and
+ * so are the Website pages: each asks PostHog, which allows few questions at once.
  * Pages still fresh in the router's cache are skipped by the router itself.
  */
 function useWarmPages(groups: NavGroup[]) {
@@ -153,6 +162,7 @@ function useWarmPages(groups: NavGroup[]) {
   useEffect(() => {
     let cancelled = false
     const hrefs = groups
+      .filter((group) => group.id !== "website")
       .flatMap((group) => group.items.map((item) => item.href))
       .filter((href) => !href.startsWith("/research"))
     const hasIdle = typeof window.requestIdleCallback === "function"
