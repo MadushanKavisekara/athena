@@ -12,13 +12,19 @@ const startOf = (day: string, tz: string) => `toDateTime(${text(`${day} 00:00:00
 const within = (column: string, range: DateRange, tz: string) =>
   `(${column} >= ${startOf(range.from, tz)} AND ${column} < ${startOf(range.to, tz)} + INTERVAL 1 DAY)`
 
+/**
+ * Events from the site's own server, such as a paid order, may carry no
+ * address. Page views always do, so test copies are still left out.
+ */
+const atHosts = (s: VisitorSettings) => `coalesce(toString(properties.$host), '') IN (${["", ...s.hosts].map(text).join(", ")})`
+
 /** Leaves out bots, the hidden country and other copies of the site. */
 function counted(s: VisitorSettings) {
   // Events a site's own server sends have no browser, which PostHog takes for a bot.
   const own = [...s.contacts.map((c) => c.event), ...(s.goal ? [s.goal.event] : [])]
   return [
     `(NOT coalesce(toBool(properties.$virt_is_bot), false)${own.length ? ` OR event IN (${own.map(text).join(", ")})` : ""})`,
-    s.hosts.length ? `toString(properties.$host) IN (${s.hosts.map(text).join(", ")})` : "",
+    s.hosts.length ? atHosts(s) : "",
     s.hiddenCountry ? `coalesce(toString(properties.$geoip_country_code), '') != ${text(s.hiddenCountry)}` : "",
   ].filter(Boolean).join(" AND ")
 }
@@ -111,7 +117,7 @@ export function resultsQuery(s: VisitorSettings, range: DateRange, compare: Date
   ${number(b.guests)} AS guests,
   ${number(b.value)} AS value
 FROM events
-WHERE (${within("timestamp", range, s.timezone)} OR ${within("timestamp", compare, s.timezone)}) AND event = ${text(b.event)}${s.hosts.length ? ` AND toString(properties.$host) IN (${s.hosts.map(text).join(", ")})` : ""}
+WHERE (${within("timestamp", range, s.timezone)} OR ${within("timestamp", compare, s.timezone)}) AND event = ${text(b.event)}${s.hosts.length ? ` AND ${atHosts(s)}` : ""}
 ORDER BY timestamp DESC LIMIT ${limit}`
 }
 
