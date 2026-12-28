@@ -93,8 +93,9 @@ async function main() {
 
   await check("counts leave out bots, other addresses and the hidden country, in the website's own days", () => {
     const query = totalsQuery(SETTINGS, RANGE, BEFORE)
-    for (const part of ["$virt_is_bot", "IN ('www.example.com')", "!= 'LK'", "toDateTime('2026-12-22 00:00:00', 'Asia/Dubai')"]) assert.ok(query.includes(part), part)
+    for (const part of ["$virt_is_bot", "IN ('', 'www.example.com')", "!= 'LK'", "toDateTime('2026-12-22 00:00:00', 'Asia/Dubai')"]) assert.ok(query.includes(part), part)
     assert.ok(!resultsQuery(SETTINGS, RANGE, BEFORE, 10).includes("$virt_is_bot"), "a website's server is not a bot")
+    assert.ok(resultsQuery(SETTINGS, RANGE, BEFORE, 10).includes("coalesce(toString(properties.$host), '') IN ('', 'www.example.com')"), "a sale sent by the server without an address still counts")
     const late = new Date("2026-12-27T21:00:00Z")
     assert.equal(resolveVisitorFilters({ range: "7d" }, "Asia/Dubai", late).range.to, "2026-12-28")
     assert.equal(resolveVisitorFilters({ range: "constructor" }, "UTC", late).spanDays, 28)
