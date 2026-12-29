@@ -142,6 +142,13 @@ export async function guardRequest(request: Request, { serverFn, nonce, next }: 
   if (pathname === "/privacy" && process.env.PRIVACY_URL) return finish(Response.redirect(process.env.PRIVACY_URL, 307))
   if (pathname === "/terms" && process.env.TERMS_URL) return finish(Response.redirect(process.env.TERMS_URL, 307))
 
+  // Cloudflare serves the built files itself, so one that gets here doesn't
+  // exist (for a moment, while a new version is published). Never answer with
+  // the sign-in page: the browser would take that for the file.
+  if (pathname.startsWith("/assets/") && !serverFn) {
+    return finish(new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } }))
+  }
+
   if (isAgentPath(pathname) && !serverFn) {
     if (!agentOriginAllowed(request.headers.get("origin"))) return finish(Response.json({ error: "This page can't connect to Athena." }, { status: 403 }))
     return finish(await next())

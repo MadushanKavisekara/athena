@@ -23,7 +23,7 @@ import { activeRouter } from "@/lib/router/active"
 // public/sw.js uses the same names.
 const DATA = "athena-data-v1"
 const PAGES = "athena-pages-v1"
-const ASSETS = "athena-assets-v1"
+const ASSETS = "athena-assets-v2"
 const MARK = "X-Athena-Copy"
 const STORED = "X-Athena-Stored"
 
@@ -151,7 +151,11 @@ async function keepPage(address: string) {
     const assets = await open(ASSETS)
     const files = [...new Set(html.match(/\/assets\/[\w.-]+\.(?:js|css)/g) ?? [])]
     await Promise.all(files.map(async (file) => {
-      if (!(await assets?.match(file))) await assets?.add(file)
+      if (await assets?.match(file)) return
+      const built = await fetch(file)
+      // Answered with a page: the file isn't there, so neither is a copy.
+      if (!built.ok || built.redirected || built.headers.get("content-type")?.includes("text/html")) throw new Error("A built file is missing.")
+      await assets?.put(file, built)
     }))
     if (started === generation) await pages.put(url.href, stamped(html, response))
   } catch {
