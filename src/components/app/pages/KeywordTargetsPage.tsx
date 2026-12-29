@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import { PageHeader } from "@/components/app/PageHeader"
 import { KpiRow } from "@/components/app/KpiRow"
 import { StatCard } from "@/components/app/KpiCard"
@@ -22,7 +23,7 @@ export function KeywordTargetsPage({ data }: { data: KeywordTargetsPageData }) {
       <PageHeader
         title="Keywords"
         actions={
-          <>
+          <EditOnly>
             <ImportDialog
               entity="keyword"
               workspaceId={workspaceId}
@@ -33,7 +34,7 @@ export function KeywordTargetsPage({ data }: { data: KeywordTargetsPageData }) {
               <AiOverviewCheckButton workspaceId={workspaceId} keywordIds={rows.map((r) => r.id)} priceEach={overview.priceEach} />
             )}
             <AddTargetKeywordsDialog workspaceId={workspaceId} clusters={clusters} />
-          </>
+          </EditOnly>
         }
       />
 

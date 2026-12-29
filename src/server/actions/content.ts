@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { and, eq } from "drizzle-orm"
@@ -55,7 +55,7 @@ export async function saveContentItem(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/content", "edit")
 
   const data = parsed.data
   if (!(await workspaceExists(data.workspaceId))) {
@@ -147,7 +147,7 @@ export async function deleteContentItem(
   id: string,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/content", "edit")
   const existing = await db
     .select({ id: contentItems.id })
     .from(contentItems)
@@ -177,7 +177,7 @@ export async function moveContentItem(input: {
   orderedIds: string[]
 }): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(input.workspaceId)
+  await requirePageAccess(input.workspaceId, "/content", "edit")
   const parsed = contentMoveSchema.safeParse(input)
   if (!parsed.success || !parsed.data.orderedIds.includes(parsed.data.id)) {
     return { ok: false, error: "Could not move that card." }

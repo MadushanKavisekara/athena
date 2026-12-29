@@ -1,4 +1,5 @@
 
+import { useCanEdit } from "@/components/app/Access"
 import * as React from "react"
 import {
   DndContext,
@@ -263,6 +264,7 @@ function BoardColumn({
   ids: string[]
   children: React.ReactNode
 }) {
+  const canChange = useCanEdit()
   const { setNodeRef, isOver } = useDroppable({ id: status })
   return (
     <section
@@ -284,7 +286,7 @@ function BoardColumn({
           {children}
           {ids.length === 0 && (
             <p className="flex flex-1 items-center justify-center px-2 py-5 text-center text-xs text-(--line-strong)">
-              Drop a blog here
+              {canChange ? "Drop a blog here" : "Nothing here"}
             </p>
           )}
         </div>
@@ -342,6 +344,7 @@ function SortableCard({
   today: string
   onMove: (status: ContentStatus) => void
 }) {
+  const canChange = useCanEdit()
   const [editing, setEditing] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const {
@@ -351,7 +354,9 @@ function SortableCard({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.id })
+  } = useSortable({ id: item.id, disabled: !canChange })
+
+  if (!canChange) return <div ref={setNodeRef}><CardBody item={item} today={today} /></div>
 
   return (
     <div

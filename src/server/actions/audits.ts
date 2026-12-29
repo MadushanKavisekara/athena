@@ -1,6 +1,6 @@
 
 import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { queueOrRun } from "@/server/jobs"
 import { revalidatePath } from "@/server/request"
@@ -34,7 +34,7 @@ export async function startAudit(
   workspaceId: string,
 ): Promise<ActionResult & { runId?: string }> {
   const user = await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/audits", "edit")
   await consumeRequestLimit("job:audit", user.email, REQUEST_LIMITS.job)
   const workspace = await findWorkspace(workspaceId)
   if (!workspace) return { ok: false, error: "Workspace not found." }
@@ -58,7 +58,7 @@ export async function getAuditProgress(runId: string) {
   await requireUser()
   const run = await getAuditRunStatus(runId)
   if (!run) return null
-  await requireWorkspaceAccess(run.workspaceId)
+  await requirePageAccess(run.workspaceId, "/audits")
   return {
     status: run.status,
     stage: run.stage,
@@ -73,7 +73,7 @@ export async function toggleAuditIssue(
   done: boolean,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/audits", "edit")
   if (!issueKey || issueKey.length > 300) return { ok: false, error: "Unknown issue." }
   if (!(await findWorkspace(workspaceId))) return { ok: false, error: "Workspace not found." }
   await setIssueDone(workspaceId, issueKey, done)
@@ -105,7 +105,7 @@ export async function saveAuditSettings(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the settings." }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/audits", "edit")
   for (const pattern of parsed.data.exclude) {
     if (!pattern.startsWith("/") && !pattern.startsWith("^")) {
       return { ok: false, error: `Pages to skip should start with a slash, like /portfolio.` }
@@ -122,7 +122,7 @@ export async function importAuditReport(
   formData: FormData,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/audits", "edit")
   const workspaceId = String(formData.get("workspaceId") ?? "")
   if (!(await findWorkspace(workspaceId))) return { ok: false, error: "Workspace not found." }
   const file = formData.get("file")
@@ -174,7 +174,7 @@ export async function importAuditReport(
 
 export async function deleteAuditRun(workspaceId: string, runId: string): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/audits", "edit")
   await db
     .delete(auditRuns)
     .where(and(eq(auditRuns.id, runId), eq(auditRuns.workspaceId, workspaceId)))

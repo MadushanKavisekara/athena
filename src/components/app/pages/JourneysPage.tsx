@@ -1,3 +1,5 @@
+import { useAccess } from "@/components/app/Access"
+import { canOpen } from "@/lib/access"
 import * as React from "react"
 import Link from "@/lib/router/link"
 import { Button } from "@/components/Button"
@@ -15,6 +17,7 @@ const before = (visit: Visit) => [...new Set(visit.pages.filter((page) => page.a
 
 export function JourneysPage({ data }: { data: JourneysPageData }) {
   const [shown, setShown] = React.useState(20)
+  const canWatch = canOpen(useAccess(), "/recordings")
   if (!data) return null
   if (data.state !== "ready") {
     return <><PageHeader title="Journeys" /><VisitorsUnavailable error={data.state === "error" ? data.error : undefined} /></>
@@ -55,7 +58,7 @@ export function JourneysPage({ data }: { data: JourneysPageData }) {
                   <p className="truncate text-xs text-(--dim)"><Place visit={visit} /> · {visit.channel || "Unknown source"}</p>
                 </div>
                 <VisitPath visit={visit} />
-                {visit.recorded ? <Link className={rowLink} href={`/recordings?range=${filters.preset}&id=${visit.sessionId}`}>Watch</Link> : <span className="text-xs text-(--dim)">Not recorded</span>}
+                {visit.recorded && canWatch ? <Link className={rowLink} href={`/recordings?range=${filters.preset}&id=${visit.sessionId}`}>Watch</Link> : <span className="text-xs text-(--dim)">{visit.recorded ? "" : "Not recorded"}</span>}
               </li>
             ))}
           </ul>

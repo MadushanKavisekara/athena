@@ -1,4 +1,5 @@
 
+import { useCanEdit } from "@/components/app/Access"
 import { AiOverviewCell } from "./AiOverviewCheck"
 import * as React from "react"
 import Link from "@/lib/router/link"
@@ -450,6 +451,8 @@ function TargetRow({
   clusters: string[]
   shown: CustomFieldRef[]
 }) {
+  const canChange = useCanEdit("/keywords")
+  const canStartBlog = useCanEdit("/keywords", "/content")
   const [editing, setEditing] = React.useState(false)
   const [status, setStatus] = React.useState<Status>(null)
   const [pending, startTransition] = React.useTransition()
@@ -526,6 +529,8 @@ function TargetRow({
             <StatusTag status={row.content.status} />
             {row.content.blocked && <BlockedTag />}
           </Link>
+        ) : !canStartBlog ? (
+          <span className="text-xs text-(--muted-2)">Not started</span>
         ) : (
           <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={startBlog} isLoading={pending}>
             Start blog
@@ -534,6 +539,7 @@ function TargetRow({
         <StatusMessage state={status?.ok ? null : status} className="mt-1 text-xs" />
       </TableCell>
       <TableCell>
+        {canChange && <>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -546,7 +552,7 @@ function TargetRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuItem onSelect={() => setEditing(true)}>Edit</DropdownMenuItem>
-            {row.content && (
+            {row.content && canStartBlog && (
               <DropdownMenuItem onSelect={startBlog}>Start another blog</DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
@@ -562,6 +568,7 @@ function TargetRow({
           open={editing}
           onOpenChange={setEditing}
         />
+        </>}
       </TableCell>
     </TableRow>
   )

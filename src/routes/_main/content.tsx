@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { toISO } from "@/lib/dates"
 import { getContentItems, getContentStatusCounts } from "@/db/outcomes"
 import { getTargetKeywordNames } from "@/db/targets"
@@ -16,7 +16,7 @@ const loadContent = createServerFn()
   .handler(async ({ data: params }) => {
     await requireUser()
     const isList = params.view === "list"
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/content")
     if (!workspace) return null
 
     const [items, statusCounts, keywordOptions, customFields, memory] = await Promise.all([

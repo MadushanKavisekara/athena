@@ -119,7 +119,9 @@ Settings has a menu down its left side, in three groups.
   - **Import and enter data**: uploads (Search Console ZIP, Ahrefs or Semrush
     CSV), a form to enter a number by hand with your past entries, and quick
     links to log a blog, backlink, keyword position, AI citation or note.
-  - **Sharing**: a private, read-only link to the Overview.
+  - **Sharing**: invite people, choose whether they view or edit and which
+    pages they see, and preview it as them. Also a private, read-only link to
+    the Overview for anyone without an account.
 - **Your account**: Profile (theme, photo, delete account), Workspaces (every
   website, add one, restore an archived one), AI search (the referrer list)
   and Sidebar (order and which pages show).

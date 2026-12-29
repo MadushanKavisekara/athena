@@ -1,5 +1,5 @@
 
-import { requireUser } from "@/lib/auth/access"
+import { requirePageAccess, requireUser } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { and, eq } from "drizzle-orm"
@@ -33,6 +33,7 @@ export async function saveBacklinkSnapshot(
   }
 
   const { workspaceId, date, domainRating, ...values } = parsed.data
+  await requirePageAccess(workspaceId, "/backlinks", "edit")
   const [workspace] = await db
     .select({ id: workspaces.id })
     .from(workspaces)
@@ -56,6 +57,7 @@ export async function deleteBacklinkSnapshot(
   date: string,
 ): Promise<ActionResult> {
   await requireUser()
+  await requirePageAccess(workspaceId, "/backlinks", "edit")
   const [snapshot] = await db
     .select({ source: backlinkSnapshots.source })
     .from(backlinkSnapshots)

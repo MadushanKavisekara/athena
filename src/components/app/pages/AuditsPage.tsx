@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import Link from "@/lib/router/link"
 import { RiErrorWarningLine, RiStackLine } from "@remixicon/react"
 import { PageHeader } from "@/components/app/PageHeader"
@@ -24,9 +25,11 @@ export function AuditsPage({ data }: { data: AuditsPageData }) {
   const actions = (
     <>
       {picker && <RunPicker active={picker.active} runs={picker.runs} />}
-      <ImportAuditDialog workspaceId={workspaceId} />
-      <AuditSettingsDialog workspaceId={workspaceId} config={config} />
-      <RunAuditButton workspaceId={workspaceId} disabled={Boolean(running)} />
+      <EditOnly>
+        <ImportAuditDialog workspaceId={workspaceId} />
+        <AuditSettingsDialog workspaceId={workspaceId} config={config} />
+        <RunAuditButton workspaceId={workspaceId} disabled={Boolean(running)} />
+      </EditOnly>
     </>
   )
 
@@ -142,7 +145,7 @@ function AuditReport({
             ? `Search data: Search Console, ${gscRange}.`
             : "No Search Console data for this audit."}
         </p>
-        <DeleteAuditButton workspaceId={workspaceId} runId={runId} label={date} />
+        <EditOnly><DeleteAuditButton workspaceId={workspaceId} runId={runId} label={date} /></EditOnly>
       </div>
     </>
   )

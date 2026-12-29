@@ -1,10 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
-import { getActiveWorkspace } from "@/lib/workspace"
-import { currentUser } from "@/lib/auth/users"
+import { getPageWorkspace } from "@/lib/workspace"
 import { getResearchHistory, getResearchRun, getSeoSummary } from "@/db/seoResearch"
 import { LANGUAGES, MARKETS, money, researchInputSchema, type ResearchInput } from "@/lib/dataforseo/types"
-import type { ResearchPageId } from "@/lib/researchNavigation"
+import { researchPath, type ResearchPageId } from "@/lib/researchNavigation"
 import type { SearchParams } from "@/lib/searchParams"
 
 const dateTime = (date: Date, withTime: boolean) => date.toLocaleString("en-GB", {
@@ -31,11 +30,15 @@ export const loadResearchExplorer = createServerFn()
   .validator((input: { page: ResearchPageId; search: SearchParams }) => input)
   .handler(async ({ data: { page, search: params } }) => {
     await requireUser()
-    const { workspace } = await getActiveWorkspace()
-    const user = await currentUser()
-    if (!workspace || !user) return null
-    const scope = { workspaceId: workspace.id, ownerEmail: user.email }
-    const [summary, history] = await Promise.all([getSeoSummary(scope), getResearchHistory(scope)])
+    const { workspace, access } = await getPageWorkspace(researchPath(page))
+    if (!workspace) return null
+    const scope = { workspaceId: workspace.id, ownerEmail: workspace.ownerEmail }
+    const [account, history] = await Promise.all([getSeoSummary(scope), getResearchHistory(scope)])
+    // The account belongs to the owner: people who edit see what is left to
+    // spend, people who only view see neither the login nor the money.
+    const summary = access.role === "owner" ? account
+      : access.role === "edit" ? { ...account, login: null }
+      : { ...account, login: null, balance: null, usedMicros: 0 }
 
     if (page === "saved") {
       return {

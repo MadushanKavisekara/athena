@@ -9,7 +9,7 @@ import { visitorPage } from "@/server/visitorPage"
 
 const loadJourneysPage = createServerFn()
   .validator(searchInput)
-  .handler(({ data: params }) => visitorPage(params, async (source, { range }) => ({ visits: await loadJourneys(source, range), limit: LIST_LIMIT })))
+  .handler(({ data: params }) => visitorPage("/journeys", params, async (source, { range }) => ({ visits: await loadJourneys(source, range), limit: LIST_LIMIT })))
 
 export type JourneysPageData = Awaited<ReturnType<typeof loadJourneysPage>>
 

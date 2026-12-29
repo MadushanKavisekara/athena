@@ -1,4 +1,5 @@
 
+import { useAccess } from "@/components/app/Access"
 import * as React from "react"
 import { RiAddLine } from "@remixicon/react"
 import { Button } from "@/components/Button"
@@ -29,6 +30,7 @@ export function AnnotationForm({
   defaultDate: string
   onSaved?: () => void
 }) {
+  const mine = useAccess().role === "owner"
   const [state, action, pending] = React.useActionState(createAnnotation, null)
   const formRef = React.useRef<HTMLFormElement>(null)
 
@@ -77,13 +79,15 @@ export function AnnotationForm({
         </div>
       </div>
 
-      <div>
-        <Label htmlFor="scope">Applies to</Label>
-        <SelectNative id="scope" name="scope" className="mt-1.5">
-          <option value="workspace">{workspaceName} only</option>
-          <option value="all">Every workspace, e.g. a Google update</option>
-        </SelectNative>
-      </div>
+      {mine && (
+        <div>
+          <Label htmlFor="scope">Applies to</Label>
+          <SelectNative id="scope" name="scope" className="mt-1.5">
+            <option value="workspace">{workspaceName} only</option>
+            <option value="all">Every workspace, e.g. a Google update</option>
+          </SelectNative>
+        </div>
+      )}
 
       <div>
         <Label htmlFor="description">Detail (optional)</Label>

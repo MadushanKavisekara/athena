@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth/access"
 import { POSTHOG_ERRORS } from "@/lib/posthog/api"
 import { safeErrorMessage } from "@/lib/security"
 import type { ResolvedFilters, SearchParams } from "@/lib/searchParams"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { visitorSource, type VisitorSource } from "@/lib/visitors/load"
 import { resolveVisitorFilters } from "@/lib/visitors/range"
 import type { VisitorSettings } from "@/lib/visitors/types"
@@ -15,11 +15,12 @@ type Base = { filters: ResolvedFilters; settings: VisitorSettings; workspaceId: 
  * and its PostHog project. A PostHog problem becomes a message on the page.
  */
 export async function visitorPage<T extends object>(
+  page: string,
   params: SearchParams,
   load: (source: Exclude<VisitorSource, { state: "connect" }>, filters: ResolvedFilters) => Promise<T>,
 ): Promise<null | { state: "connect" } | { state: "error"; error: string } | ({ state: "ready" } & Base & T)> {
   await requireUser()
-  const { workspace } = await getActiveWorkspace()
+  const { workspace } = await getPageWorkspace(page)
   if (!workspace) return null
   const source = await visitorSource(workspace)
   if (source.state === "connect") return { state: "connect" }

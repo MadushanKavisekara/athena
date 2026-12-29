@@ -1,4 +1,5 @@
 
+import { useAccess } from "@/components/app/Access"
 import * as React from "react"
 import { clearBrowserCache } from "@/lib/browserCache"
 import { ThemeSwitcher } from "./ThemeSwitcher"
@@ -18,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/DropdownMenu"
+import { canFollow } from "@/lib/access"
 import { cx, focusRing } from "@/lib/utils"
 
 /**
@@ -74,6 +76,7 @@ function Avatar({ user, className }: { user: MenuUser; className?: string }) {
 
 export function UserMenu({ user }: { user: MenuUser }) {
   const router = useRouter()
+  const access = useAccess()
   const signOut = React.useRef<HTMLFormElement>(null)
 
   return (
@@ -105,7 +108,7 @@ export function UserMenu({ user }: { user: MenuUser }) {
             </span>
           </div>
           <DropdownMenuSeparator />
-          {LINKS.filter((link) => link.href !== "/settings/people" || user.role === "owner").map(({ href, label, icon: Icon }) => (
+          {LINKS.filter((link) => (link.href !== "/settings/people" || user.role === "owner") && canFollow(access, link.href) === "link").map(({ href, label, icon: Icon }) => (
             // Tremor's DropdownMenuItem omits asChild, so navigate on select.
             <DropdownMenuItem key={href} onSelect={() => router.push(href)}>
               <span className="flex items-center gap-2">

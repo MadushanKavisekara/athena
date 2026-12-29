@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { eq } from "drizzle-orm"
@@ -63,7 +63,7 @@ export async function checkTableImport(input: {
     keywords: z.array(z.string().max(200)).max(MAX_IMPORT_ROWS).optional(),
   }).safeParse(input)
   if (!parsed.success) return { existing: [], newKeywords: 0 }
-  await requireWorkspaceAccess(input.workspaceId)
+  await requirePageAccess(input.workspaceId, input.entity === "content" ? "/content" : "/keywords", "edit")
   input = parsed.data
   if (!ENTITIES.includes(input.entity)) return { existing: [], newKeywords: 0 }
   const keys = input.keys.slice(0, MAX_IMPORT_ROWS)
@@ -98,7 +98,7 @@ export async function runTableImport(input: {
   rows: Record<string, string>[]
 }): Promise<TableImportResult> {
   await requireUser()
-  await requireWorkspaceAccess(input.workspaceId)
+  await requirePageAccess(input.workspaceId, input.entity === "content" ? "/content" : "/keywords", "edit")
   const valid = tableImportSchema.safeParse(input)
   if (!valid.success) return { ok: false, error: "Check the import format and row limits. Use at most 5,000 rows and 100 columns." }
   input = valid.data

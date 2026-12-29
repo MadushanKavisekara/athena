@@ -1,4 +1,5 @@
 
+import { EditOnly, useCanEdit } from "@/components/app/Access"
 import * as React from "react"
 import { RiAddLine, RiDeleteBinLine, RiEditLine } from "@remixicon/react"
 import { Button } from "@/components/Button"
@@ -127,6 +128,7 @@ export function AddBacklinkDialog({
 }
 
 function SnapshotRow({ snapshot, workspaceId }: { snapshot: BacklinkSnapshot; workspaceId: string }) {
+  const canChange = useCanEdit()
   const [status, setStatus] = React.useState<Status>(null)
   const [pending, startTransition] = React.useTransition()
 
@@ -144,7 +146,7 @@ function SnapshotRow({ snapshot, workspaceId }: { snapshot: BacklinkSnapshot; wo
       <td className="px-4 py-3 text-right tabular-nums">{snapshot.newDomains.toLocaleString()}</td>
       <td className="px-4 py-3 text-right tabular-nums">{snapshot.lostDomains.toLocaleString()}</td>
       <td className="px-4 py-3"><SourceBadge sources={[snapshot.source === "csv" ? "csv" : "manual"]} /></td>
-      <td className="px-4 py-3 text-right">
+      {canChange && <td className="px-4 py-3 text-right">
         <div className="flex justify-end gap-1">
           <AddBacklinkDialog workspaceId={workspaceId} defaultDate={snapshot.date} snapshot={snapshot} />
           {snapshot.source === "manual" && (
@@ -155,7 +157,7 @@ function SnapshotRow({ snapshot, workspaceId }: { snapshot: BacklinkSnapshot; wo
           )}
         </div>
         <StatusMessage state={status} className="mt-1 justify-end text-xs" />
-      </td>
+      </td>}
     </tr>
   )
 }
@@ -176,7 +178,7 @@ export function BacklinkSnapshotTable({ snapshots, workspaceId }: {
             <th className="px-4 py-3 text-right font-medium">New</th>
             <th className="px-4 py-3 text-right font-medium">Lost</th>
             <th className="px-4 py-3 text-left font-medium">Source</th>
-            <th className="px-4 py-3 text-right font-medium">Actions</th>
+            <EditOnly><th className="px-4 py-3 text-right font-medium">Actions</th></EditOnly>
           </tr>
         </thead>
         <tbody>{[...snapshots].reverse().map((snapshot) => (

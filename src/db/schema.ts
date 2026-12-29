@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { sqliteTable, text, integer, real, uniqueIndex, index } from "drizzle-orm/sqlite-core"
+import { sqliteTable, text, integer, real, uniqueIndex, index, primaryKey } from "drizzle-orm/sqlite-core"
 import type { ResearchInput, ResearchPrices, ResearchResult, ResearchView } from "../lib/dataforseo/types"
 
 /** Now, in milliseconds, as SQLite computes it. Timestamps are stored this way. */
@@ -759,6 +759,23 @@ export const appUsers = sqliteTable("app_users", {
   /** The uploaded photo in user_avatars, when there is one. It wins over the Google photo. */
   avatarId: text("avatar_id"),
 })
+
+/**
+ * People a workspace's owner has shared it with. The email needs no account
+ * yet: signing in with it creates one. The owner themself is never listed.
+ */
+export const workspaceMembers = sqliteTable("workspace_members", {
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  /** Google email, lowercase. */
+  email: text("email").notNull(),
+  /** view | edit */
+  level: text("level").notNull().default("view"),
+  /** Pages they can open, by href ("/research" covers every research tool). Null means every page. */
+  pages: text("pages", { mode: "json" }).$type<string[]>(),
+  invitedAt: integer("invited_at", { mode: "timestamp_ms" }).notNull().default(NOW),
+  /** The last day they opened this workspace. Null until the first time. */
+  lastOpenedAt: integer("last_opened_at", { mode: "timestamp_ms" }),
+}, (t) => [primaryKey({ columns: [t.workspaceId, t.email] }), index("workspace_members_email").on(t.email)])
 
 /**
  * Uploaded profile photos. Each upload gets a new id, so the image address

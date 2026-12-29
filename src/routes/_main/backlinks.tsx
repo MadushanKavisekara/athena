@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
@@ -8,7 +9,7 @@ import { KpiRow } from "@/components/app/KpiRow"
 import { Panel, EmptyState } from "@/components/app/Panel"
 import { TimeSeriesChart } from "@/components/app/TimeSeriesChart"
 import { KpiCard, StatCard } from "@/components/app/KpiCard"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { resolveFilters } from "@/lib/searchParams"
 import { plainSearch, searchInput } from "@/lib/router/search"
 import { pageTitle } from "@/lib/pageTitle"
@@ -21,7 +22,7 @@ const loadBacklinks = createServerFn()
   .handler(async ({ data: params }) => {
     await requireUser()
     const filters = resolveFilters(params)
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/backlinks")
     if (!workspace) return null
 
     const [snapshots, annotations] = await Promise.all([
@@ -85,7 +86,7 @@ function BacklinksPage() {
   return (
     <>
       <PageHeader title="Backlinks" filters={filters} actions={
-        <AddBacklinkDialog workspaceId={workspaceId} defaultDate={filters.range.to} />
+        <EditOnly><AddBacklinkDialog workspaceId={workspaceId} defaultDate={filters.range.to} /></EditOnly>
       } />
 
       {snapshots.length === 0 ? (

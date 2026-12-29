@@ -21,6 +21,12 @@ export async function getUser(email: string) {
   return row ?? null
 }
 
+/** The account for an email whether or not it may still sign in. */
+export async function getAccount(email: string) {
+  const [row] = await db.select().from(appUsers).where(eq(appUsers.email, email.toLowerCase()))
+  return row ?? null
+}
+
 /** Approval grants sign-in only. The person creates their own workspaces. */
 export async function addUser(email: string) {
   const normalized = email.trim().toLowerCase()

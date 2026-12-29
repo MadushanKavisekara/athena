@@ -1,3 +1,5 @@
+import { useAccess } from "@/components/app/Access"
+import { canOpen } from "@/lib/access"
 import * as React from "react"
 import { RiDownloadLine } from "@remixicon/react"
 import Link from "@/lib/router/link"
@@ -24,6 +26,7 @@ const total = (rows: Result[], key: "value" | "guests") => rows.reduce((sum, row
 export function ResultsPage({ data }: { data: ResultsPageData }) {
   const [query, setQuery] = React.useState("")
   const [open, setOpen] = React.useState<Result | null>(null)
+  const canWatch = canOpen(useAccess(), "/recordings")
   if (!data) return null
   if (data.state !== "ready") {
     return <><PageHeader title="Results" /><VisitorsUnavailable error={data.state === "error" ? data.error : undefined} /></>
@@ -137,7 +140,7 @@ export function ResultsPage({ data }: { data: ResultsPageData }) {
               <p className="mt-5 text-sm text-(--fg-3)">This visit wasn&apos;t counted, so there is nothing more to show. An ad blocker is the usual reason.</p>
             )}
             <div className="mt-6 flex flex-wrap items-center gap-5">
-              {open.visit?.recorded && <Link className={rowLink} href={`/recordings?range=${filters.preset}&id=${open.visit.sessionId}`}>Watch the visit</Link>}
+              {open.visit?.recorded && canWatch && <Link className={rowLink} href={`/recordings?range=${filters.preset}&id=${open.visit.sessionId}`}>Watch the visit</Link>}
               {goal.adminUrl && <a className={rowLink} href={goal.adminUrl} target="_blank" rel="noreferrer">See contact details</a>}
             </div>
           </DialogContent>

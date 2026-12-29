@@ -1,9 +1,10 @@
+import { useAccess } from "@/components/app/Access"
 import { useEffect, useRef } from "react"
 import Link from "@/lib/router/link"
 import { usePathname } from "@/lib/router/navigation"
 import { cx, focusRing } from "@/lib/utils"
 
-type Section = { label: string; href: string; ownerOnly?: boolean }
+type Section = { label: string; href: string; ownerOnly?: boolean; ownWorkspace?: boolean }
 
 const GROUPS: { title: string; items: Section[] }[] = [
   {
@@ -20,8 +21,8 @@ const GROUPS: { title: string; items: Section[] }[] = [
     items: [
       { label: "Profile", href: "/settings/profile" },
       { label: "Workspaces", href: "/settings/workspaces" },
-      { label: "AI search", href: "/settings/ai" },
-      { label: "Sidebar", href: "/settings/sidebar" },
+      { label: "AI search", href: "/settings/ai", ownWorkspace: true },
+      { label: "Sidebar", href: "/settings/sidebar", ownWorkspace: true },
     ],
   },
   {
@@ -49,8 +50,11 @@ export function SettingsNav({ isOwner = false }: { isOwner?: boolean }) {
   }, [pathname])
   const isActive = (href: string) =>
     href === "/settings" ? pathname === "/settings" || pathname === "/settings/" : pathname.startsWith(href)
+  // In a workspace someone shared, only what belongs to the person is left.
+  const mine = useAccess().role === "owner"
   const groups = GROUPS
-    .map((group) => ({ ...group, items: group.items.filter((item) => isOwner || !item.ownerOnly) }))
+    .filter((group) => mine || group.title !== "This workspace")
+    .map((group) => ({ ...group, items: group.items.filter((item) => (isOwner || !item.ownerOnly) && (mine || !item.ownWorkspace)) }))
     .filter((group) => group.items.length > 0)
 
   return (

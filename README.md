@@ -46,7 +46,9 @@ copy on Cloudflare (Workers Paid, $5 a month). Each website gets a private works
 - With PostHog, see visitors, what they read before they act, recordings of
   their visits, and the bookings, orders, sales, calls, sign-ups or leads your
   website is there for.
-- Add notes to the charts to explain changes, and share a read-only Overview link.
+- Add notes to the charts to explain changes.
+- Invite people to a website, choose which pages they see and whether they can
+  edit, or share a read-only Overview link.
 
 Data can come from connected accounts, CSV uploads or manual entry.
 See the [app guide](docs/using-athena.md) for details.

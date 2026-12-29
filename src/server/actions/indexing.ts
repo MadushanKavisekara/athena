@@ -1,6 +1,6 @@
 
 import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { queueOrRun } from "@/server/jobs"
 import { revalidatePath } from "@/server/request"
@@ -16,7 +16,7 @@ import type { ActionResult } from "./metrics"
 /** Starts a check in the background. The page follows its progress. */
 export async function startIndexCheck(workspaceId: string): Promise<ActionResult> {
   const user = await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/indexing", "edit")
   await consumeRequestLimit("job:index", user.email, REQUEST_LIMITS.job)
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
   if (!workspace) return { ok: false, error: "Workspace not found." }
@@ -43,6 +43,6 @@ export async function getIndexProgress(runId: string) {
   await requireUser()
   const run = await getIndexRunStatus(runId)
   if (!run) return null
-  await requireWorkspaceAccess(run.workspaceId)
+  await requirePageAccess(run.workspaceId, "/indexing")
   return { status: run.status, checked: run.checked, total: run.total }
 }

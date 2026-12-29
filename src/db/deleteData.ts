@@ -17,6 +17,7 @@ import {
   settings,
   syncRuns,
   userAvatars,
+  workspaceMembers,
   workspaces,
 } from "@/db/schema"
 import { aiPatternsKey } from "@/db/settings"
@@ -82,6 +83,8 @@ export async function purgeAccount(email: string) {
     db.update(appUsers).set({ avatarId: null }).where(and(eq(appUsers.email, owner), isNotNull(appUsers.avatarId))),
     db.delete(userAvatars).where(eq(userAvatars.email, owner)),
     db.delete(betaWaitlist).where(eq(betaWaitlist.email, owner)),
+    // What they added in other people's workspaces stays; their way in goes.
+    db.delete(workspaceMembers).where(eq(workspaceMembers.email, owner)),
     db.delete(appUsers).where(eq(appUsers.email, owner)),
   ])
 }

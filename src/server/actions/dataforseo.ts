@@ -3,7 +3,8 @@ import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
 import { revalidatePath } from "@/server/request"
 import { z } from "zod"
 import { currentUser } from "@/lib/auth/users"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { requirePageAccess, requireWorkspaceAccess } from "@/lib/auth/access"
+import { getOpenWorkspace } from "@/lib/workspace"
 import { decryptSecret } from "@/lib/google/crypto"
 import { DataForSeoError, estimateMicros, fetchResearch, readAccount, type ApiCredentials } from "@/lib/dataforseo/api"
 import { money, researchInputSchema, type ResearchInput } from "@/lib/dataforseo/types"
@@ -15,13 +16,19 @@ import {
 } from "@/db/seoResearch"
 import type { ActionResult } from "./metrics"
 
-async function scopeFor(workspaceId: string) {
+/**
+ * The owner's DataForSEO account for the open workspace. Collecting data and
+ * saving views is for anyone who can edit Research; the account itself, its
+ * limit and its charges are for the owner.
+ */
+async function scopeFor(workspaceId: string, who: "owner" | "editor" = "owner") {
   const user = await currentUser()
   if (!user) throw new Error("Sign in to manage your SEO data.")
-  const { workspace } = await getActiveWorkspace()
-  if (!workspace || workspace.id !== workspaceId) throw new Error("The active workspace changed. Reload this page and try again.")
+  const { workspace: open } = await getOpenWorkspace()
+  if (!open || open.id !== workspaceId) throw new Error("The active workspace changed. Reload this page and try again.")
+  const workspace = who === "owner" ? await requireWorkspaceAccess(workspaceId) : await requirePageAccess(workspaceId, "/research", "edit")
   await consumeRequestLimit("research-actions", user.email, REQUEST_LIMITS.actions)
-  return { workspaceId: workspace.id, ownerEmail: user.email }
+  return { workspaceId: workspace.id, ownerEmail: workspace.ownerEmail }
 }
 const limitSchema = z.coerce.number().finite().min(0).max(100).transform((dollars) => Math.round(dollars * 1_000_000))
 const message = (error: unknown) => error instanceof DataForSeoError ? error.message :
@@ -81,7 +88,7 @@ export type SearchState =
  */
 export async function searchDataForSeo(_prev: SearchState, form: FormData): Promise<SearchState> {
   try {
-    const scope = await scopeFor(String(form.get("workspaceId") ?? ""))
+    const scope = await scopeFor(String(form.get("workspaceId") ?? ""), "editor")
     const input = researchInputSchema.parse(Object.fromEntries(form))
     const approvedMicros = z.coerce.number().int().min(0).catch(0).parse(form.get("approvedMicros"))
     const connection = await getSeoConnection(scope)
@@ -116,7 +123,7 @@ export async function searchDataForSeo(_prev: SearchState, form: FormData): Prom
 
 export async function bookmarkResearch(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   try {
-    const scope = await scopeFor(String(form.get("workspaceId") ?? ""))
+    const scope = await scopeFor(String(form.get("workspaceId") ?? ""), "editor")
     const input = z.object({
       id: z.string().uuid(), name: z.string().trim().min(1).max(80), search: z.string().max(300),
       sort: z.string().max(30), direction: z.enum(["asc", "desc"]), pageUrl: z.string().max(2000),

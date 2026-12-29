@@ -2,26 +2,24 @@ import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { getTargetKeywords } from "@/db/targets"
 import { getColumnMemory, getCustomFields } from "@/db/tableImport"
 import { pageTitle } from "@/lib/pageTitle"
 import { KeywordTargetsPage } from "@/components/app/pages/KeywordTargetsPage"
 import { getSeoSummary } from "@/db/seoResearch"
-import { currentUser } from "@/lib/auth/users"
 import { estimateCost } from "@/lib/dataforseo/types"
 
 const loadKeywordTargets = createServerFn().handler(async () => {
   await requireUser()
-  const { workspace } = await getActiveWorkspace()
+  const { workspace } = await getPageWorkspace("/keywords")
   if (!workspace) return null
 
-  const user = await currentUser()
   const [rows, customFields, memory, research] = await Promise.all([
     getTargetKeywords(workspace.id),
     getCustomFields(workspace.id, "keyword"),
     getColumnMemory(workspace.id, "keyword"),
-    user ? getSeoSummary({ workspaceId: workspace.id, ownerEmail: user.email }) : null,
+    getSeoSummary({ workspaceId: workspace.id, ownerEmail: workspace.ownerEmail }),
   ])
   const clusters = [...new Set(rows.map((r) => r.cluster).filter(Boolean))] as string[]
   const noBlog = rows.filter((r) => !r.content).length
@@ -43,7 +41,7 @@ const loadKeywordTargets = createServerFn().handler(async () => {
       checked: rows.filter((r) => r.aiOverviewCheckedAt).length,
       shown: rows.filter((r) => r.aiOverview === "cited" || r.aiOverview === "not_cited").length,
       cited: rows.filter((r) => r.aiOverview === "cited").length,
-      priceEach: research?.connected ? estimateCost(research.prices.ai_overviews, 1) : null,
+      priceEach: research.connected ? estimateCost(research.prices.ai_overviews, 1) : null,
     },
   }
 })

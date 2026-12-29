@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 import { revalidatePath } from "@/server/request"
 import { invalidatePerformanceCache } from "@/lib/google/performanceCache"
 import { loadPerformanceAppearances } from "@/lib/google/performance"
@@ -8,13 +8,13 @@ import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
 
 export async function refreshPerformance(workspaceId: string) {
   const user = await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  const workspace = await requirePageAccess(workspaceId, "/organic")
   await consumeRequestLimit(
     "performance-refresh",
     user.email,
     REQUEST_LIMITS.actions
   )
-  invalidatePerformanceCache(user.email, workspaceId)
+  invalidatePerformanceCache(workspace.ownerEmail, workspaceId)
   revalidatePath("/organic")
 }
 export async function performanceAppearances(
@@ -22,7 +22,7 @@ export async function performanceAppearances(
   params: Record<string, string>
 ) {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/organic")
   try {
     return await loadPerformanceAppearances(
       workspaceId,

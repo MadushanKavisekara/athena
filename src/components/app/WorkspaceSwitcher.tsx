@@ -19,13 +19,18 @@ import { UpDownIcon } from "./NavIcons"
 import { cx, focusRing } from "@/lib/utils"
 import type { Workspace } from "@/db/schema"
 
-export function WorkspaceSwitcher({
-  workspaces,
-  active,
-}: {
+/** A workspace someone else owns and shared. */
+export type SharedChoice = { id: string; slug: string; name: string; sharedBy: string; canEdit: boolean }
+
+export type SwitcherProps = {
   workspaces: Workspace[]
   active: Workspace
-}) {
+  shared?: SharedChoice[]
+  /** Who shared the open workspace, when it isn't your own. */
+  sharedBy?: string | null
+}
+
+export function WorkspaceSwitcher({ workspaces, active, shared = [], sharedBy = null }: SwitcherProps) {
   const router = useRouter()
   const [pending, startTransition] = React.useTransition()
   const [creating, setCreating] = React.useState(false)
@@ -54,8 +59,8 @@ export function WorkspaceSwitcher({
               {active.name}
             </span>
             <span className="block truncate text-xs leading-[14px] text-(--dim)">
-              {active.domain}
-              {active.isSample && " · Sample"}
+              {sharedBy ? `Shared by ${sharedBy}` : active.domain}
+              {!sharedBy && active.isSample && " · Sample"}
             </span>
           </span>
           <UpDownIcon
@@ -65,7 +70,7 @@ export function WorkspaceSwitcher({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+        {workspaces.length > 0 && <DropdownMenuLabel>Workspaces</DropdownMenuLabel>}
         {workspaces.map((w) => (
           <DropdownMenuItem key={w.id} onSelect={() => select(w.slug)}>
             <span className="flex w-full items-center gap-2">
@@ -82,6 +87,27 @@ export function WorkspaceSwitcher({
             </span>
           </DropdownMenuItem>
         ))}
+        {shared.length > 0 && (
+          <>
+            {workspaces.length > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuLabel>Shared with you</DropdownMenuLabel>
+            {shared.map((w) => (
+              <DropdownMenuItem key={w.id} onSelect={() => select(w.slug)}>
+                <span className="flex w-full items-center gap-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{w.name}</span>
+                    <span className="block truncate text-xs text-(--muted-2)">
+                      By {w.sharedBy}, {w.canEdit ? "can edit" : "can view"}
+                    </span>
+                  </span>
+                  {w.slug === active.slug && (
+                    <RiCheckLine className="size-4 shrink-0 text-(--muted-2)" aria-hidden />
+                  )}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
         <DropdownMenuSeparator />
         {/* Tremor's DropdownMenuItem omits asChild, so open on select. */}
         <DropdownMenuItem onSelect={() => setCreating(true)}>

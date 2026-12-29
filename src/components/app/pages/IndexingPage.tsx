@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import Link from "@/lib/router/link"
 import { RiErrorWarningLine, RiExternalLinkLine } from "@remixicon/react"
 import {
@@ -48,7 +49,7 @@ export function IndexingPage({ data }: { data: IndexingPageData }) {
     <>
       <PageHeader
         title="Indexing"
-        actions={ready && <CheckPagesButton workspaceId={workspaceId} running={Boolean(running)} />}
+        actions={ready && <EditOnly><CheckPagesButton workspaceId={workspaceId} running={Boolean(running)} /></EditOnly>}
       />
 
       {running && (

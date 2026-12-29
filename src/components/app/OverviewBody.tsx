@@ -1,6 +1,6 @@
 import * as React from "react"
 import { RiArrowRightSLine, RiFileList2Line, RiLinksLine, RiShieldStarLine, RiUserFollowLine } from "@remixicon/react"
-import { Panel } from "./Panel"
+import { EmptyState, Panel } from "./Panel"
 import { KpiCard } from "./KpiCard"
 import { KpiRow } from "./KpiRow"
 import { ChartKey, TimeSeriesChart, type Series } from "./TimeSeriesChart"
@@ -34,11 +34,34 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
     : 0
 
   const link = (href: string) => (shared ? undefined : href)
+  // Cards from pages this person can't open are left out, and the rest close up.
+  const cards = data.cards ?? { organic: true, ai: true, content: true, backlinks: true }
+  const topCards = Number(cards.content) + Number(cards.organic) + 2 * Number(cards.backlinks)
+  const series = TRAFFIC_SERIES.filter((s) => (s.key === "clicks" ? cards.organic : cards.ai))
+  const topSearches = cards.organic && (topQueries && topPages ? (
+    <TopSearchCard queries={topQueries} pages={topPages} />
+  ) : (
+    <LiveTopSearchCard workspaceId={data.workspaceId} range={data.filters.range} compare={data.filters.compare} />
+  ))
+  const content = cards.content && <ContentCard items={inProgress} boardCount={boardCount} />
+  // Beside the chart sits AI sessions, or the content card in its place.
+  const lower = [topSearches, cards.ai || !cards.organic ? content : null].filter(Boolean)
+
+  if (!cards.organic && !cards.ai && !cards.content && !cards.backlinks) {
+    return (
+      <Panel>
+        <EmptyState
+          title="Nothing to show here yet"
+          description="The Overview fills up from Organic Search, AI Search, Content and Backlinks. None of them is shared with you."
+        />
+      </Panel>
+    )
+  }
 
   return (
     <SharedView.Provider value={shared}>
-      <div className="mb-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
+      {topCards > 0 && <div className={cx("mb-3.5 grid grid-cols-1 gap-3.5", topCards > 1 && "sm:grid-cols-2", topCards === 3 ? "lg:grid-cols-3" : topCards === 4 && "lg:grid-cols-4")}>
+        {cards.content && <KpiCard
           label="Published content"
           icon={RiFileList2Line}
           value={formatters.number(publishedCurrent)}
@@ -48,8 +71,8 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
           comparedWith={comparedWith}
           color="emerald"
           href={link("/content")}
-        />
-        <KpiCard
+        />}
+        {cards.organic && <KpiCard
           label="Visits from search"
           icon={RiUserFollowLine}
           help="Visits that arrived from search results, from Google Analytics or PostHog."
@@ -61,8 +84,8 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
           note={visitsMissing && !shared ? "Connect Google Analytics or PostHog" : undefined}
           color="emerald"
           href={link(visitsMissing ? "/settings/integrations" : "/organic")}
-        />
-        <KpiCard
+        />}
+        {cards.backlinks && <KpiCard
           label="Domain rating"
           icon={RiShieldStarLine}
           value={backlinkNow?.domainRating?.toFixed(1) ?? "No data"}
@@ -73,8 +96,8 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
           note={backlinkNow ? `Checked ${formatDay(backlinkNow.date)}` : undefined}
           color="emerald"
           href={link("/backlinks")}
-        />
-        <KpiCard
+        />}
+        {cards.backlinks && <KpiCard
           label="Backlinks"
           icon={RiLinksLine}
           value={
@@ -87,10 +110,10 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
           note={backlinkNow ? `Checked ${formatDay(backlinkNow.date)}` : undefined}
           color="emerald"
           href={link("/backlinks")}
-        />
-      </div>
+        />}
+      </div>}
 
-      <KpiRow caption={`Each figure compared with ${comparison}`}>
+      {cards.organic && <KpiRow caption={`Each figure compared with ${comparison}`}>
         <KpiCard
           {...kpis.clicks}
           href={link(kpis.clicks.href)}
@@ -118,18 +141,18 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
           changeMode="absolute"
           changeFormat={(n) => `${n.toFixed(1)} places`}
         />
-      </KpiRow>
+      </KpiRow>}
 
-      <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+      {(cards.organic || cards.ai) && <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-3">
         <Panel
-          className="lg:col-span-2"
+          className={cards.ai || content ? "lg:col-span-2" : "lg:col-span-3"}
           title="Traffic by channel"
-          description={`${BUCKET_LABEL[bucket]}${bucket === "day" ? ", smoothed over 7 days" : ""}. Each channel has its own scale.`}
-          actions={<ChartKey series={TRAFFIC_SERIES} />}
+          description={`${BUCKET_LABEL[bucket]}${bucket === "day" ? ", smoothed over 7 days" : ""}.${series.length > 1 ? " Each channel has its own scale." : ""}`}
+          actions={<ChartKey series={series} />}
         >
           <TimeSeriesChart
             data={chartData}
-            series={TRAFFIC_SERIES}
+            series={series}
             annotations={annotations}
             format="compact"
             smooth={bucket === "day" ? 7 : undefined}
@@ -139,25 +162,23 @@ export function OverviewBody({ data, shared = false }: { data: OverviewData; sha
           />
         </Panel>
 
-        <div className="flex flex-col gap-3.5">
-          <AiSessionsPanel
-            total={totals.ai_sessions}
-            kpi={kpis.ai_sessions}
-            bySource={aiBySource}
-            share={shareMissing ? null : aiShare}
-            comparedWith={comparedWith}
-          />
-        </div>
-      </div>
+        {cards.ai ? (
+          <div className="flex flex-col gap-3.5">
+            <AiSessionsPanel
+              total={totals.ai_sessions}
+              kpi={kpis.ai_sessions}
+              bySource={aiBySource}
+              share={shareMissing ? null : aiShare}
+              comparedWith={comparedWith}
+            />
+          </div>
+        ) : content}
+      </div>}
 
-      <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        {topQueries && topPages ? (
-          <TopSearchCard queries={topQueries} pages={topPages} />
-        ) : (
-          <LiveTopSearchCard workspaceId={data.workspaceId} range={data.filters.range} compare={data.filters.compare} />
-        )}
-        <ContentCard items={inProgress} boardCount={boardCount} />
-      </div>
+      {lower.length > 0 && <div className={cx("mt-3.5 grid grid-cols-1 gap-3.5", lower.length > 1 && "lg:grid-cols-2")}>
+        {topSearches}
+        {(cards.ai || !cards.organic) && content}
+      </div>}
     </SharedView.Provider>
   )
 }

@@ -1,4 +1,5 @@
 
+import { EditOnly } from "@/components/app/Access"
 import { useState, useTransition } from "react"
 import Link from "@/lib/router/link"
 import { RiAddLine, RiExternalLinkLine } from "@remixicon/react"
@@ -89,7 +90,7 @@ export function SerpReport({ workspaceId, run, meta, refresh, ownDomain }: Repor
       case "people_also_ask":
         return <ul className="divide-y divide-(--line)">{items.map((q) => <li key={q.title} className="flex min-h-8 items-center justify-between gap-3 text-[13px] text-(--fg-2)">
           <span className="min-w-0">{q.title}</span>
-          <button type="button" disabled={pending} onClick={() => addIdeas([q.title])} className={quietButton}><RiAddLine className="size-3.5" aria-hidden />Content board</button>
+          <EditOnly pages={["/research", "/content"]}><button type="button" disabled={pending} onClick={() => addIdeas([q.title])} className={quietButton}><RiAddLine className="size-3.5" aria-hidden />Content board</button></EditOnly>
         </li>)}</ul>
       case "related_searches": case "people_also_search":
         return <Chips>{items.map((s) => <Chip key={s.title} href={exploreHref(input, "serp", s.title)}>{s.title}</Chip>)}</Chips>
@@ -107,9 +108,11 @@ export function SerpReport({ workspaceId, run, meta, refresh, ownDomain }: Repor
 
   return <div className="space-y-3">
     <ReportTitle title={input.target} meta={meta}>
+      <EditOnly pages={["/research", "/keywords"]}>
       <button type="button" disabled={pending} className={quietButton} onClick={() => run_(() => addResearchKeywords(workspaceId, [{ keyword: input.target }]))}>
         <RiAddLine className="size-3.5" aria-hidden />Add to Keywords
       </button>
+      </EditOnly>
       {checkUrl && <a href={checkUrl} target="_blank" rel="noreferrer" className={quietButton}><RiExternalLinkLine className="size-3.5" aria-hidden />Open in Google</a>}
       <ExportButton filename={`serp-${input.target.replace(/[^a-z0-9]+/gi, "-")}.csv`} context={[`Google results for ${input.target}`, meta]}
         headers={["Order", "Block", "Position", "Title", "Address"]}
@@ -129,9 +132,9 @@ export function SerpReport({ workspaceId, run, meta, refresh, ownDomain }: Repor
             <span className="size-2 rounded-[2px]" style={{ background: LOOK[t].color }} />{SERP_BLOCKS[t]}
           </span>)}</div>
         </div>
-        {questions.length > 1 && <button type="button" disabled={pending} onClick={() => addIdeas(questions.map((q) => q.title))} className={quietButton}>
+        {questions.length > 1 && <EditOnly pages={["/research", "/content"]}><button type="button" disabled={pending} onClick={() => addIdeas(questions.map((q) => q.title))} className={quietButton}>
           <RiAddLine className="size-3.5" aria-hidden />Add {questions.length} questions to content board
-        </button>}
+        </button></EditOnly>}
       </div>
 
       <div className="grid border-t border-(--line) md:grid-cols-[132px_minmax(0,1fr)]">

@@ -2,7 +2,23 @@
 
 Each person signs in with their own Google account and creates private
 workspaces. All workspaces in an installation share one database,
-but other users cannot open or change them.
+but other users cannot open or change them unless the owner shares one.
+
+## Share a workspace
+
+In **Settings > Sharing**, press **Invite someone** and enter their Google
+email. Choose what they can do (view, or also edit) and what they can see (every
+page, or only the ones you turn on). Athena does not send emails, so copy the
+link and send it yourself; it works only for that Google account.
+
+- **Preview** shows your website exactly as that person sees it.
+- People who can edit may run paid checks and research, which are charged to
+  your DataForSEO balance and count against your daily limit.
+- Settings, connections and the list of people stay with you.
+- Changing or removing access takes effect at once. What they added stays.
+
+An invite lets someone create an account even while sign-up is closed, when the
+installation's owner sends it.
 
 ## Open sign-up (the default)
 

@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
 import { leadIn } from "@/components/app/Sparkline"
 import { getBingAiSummary } from "@/db/bingAi"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { resolveFilters } from "@/lib/searchParams"
 import { plainSearch, searchInput } from "@/lib/router/search"
 import { pageTitle } from "@/lib/pageTitle"
@@ -26,7 +26,6 @@ import {
 import { AiSearchPage } from "@/components/app/pages/AiSearchPage"
 import { allQuestions, getAiCheckSchedule } from "@/db/aiTracker"
 import { getSeoSummary } from "@/db/seoResearch"
-import { currentUser } from "@/lib/auth/users"
 import { estimateCost } from "@/lib/dataforseo/types"
 
 /** Assistant brand colours don't map onto the chart palette, so pick by hand. */
@@ -35,11 +34,10 @@ const loadAiSearch = createServerFn()
   .handler(async ({ data: params }) => {
     await requireUser()
     const filters = resolveFilters(params)
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/ai-search")
     if (!workspace) return null
 
     const bingUpload = typeof params.bingUpload === "string" ? params.bingUpload : undefined
-    const user = await currentUser()
     const [current, previous, organic, annotations, breakdown, aiSeries, citations, bingAi, questions, schedule, research] =
       await Promise.all([
         getMatrix(workspace.id, filters.range, "ai_search"),
@@ -52,7 +50,7 @@ const loadAiSearch = createServerFn()
         getBingAiSummary(workspace.id, bingUpload),
         allQuestions(workspace.id),
         getAiCheckSchedule(workspace.id),
-        user ? getSeoSummary({ workspaceId: workspace.id, ownerEmail: user.email }) : null,
+        getSeoSummary({ workspaceId: workspace.id, ownerEmail: workspace.ownerEmail }),
       ])
 
     const KEYS = ["ai_sessions", "ai_engaged_sessions", "ai_conversions"]
@@ -136,7 +134,7 @@ const loadAiSearch = createServerFn()
         questions,
         citations,
         schedule,
-        answerMicros: research?.connected ? estimateCost(research.prices.ai_answers, 1) : null,
+        answerMicros: research.connected ? estimateCost(research.prices.ai_answers, 1) : null,
       },
       bingAi,
       today: toISO(new Date()),

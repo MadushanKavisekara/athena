@@ -8,7 +8,7 @@ import { IssueCard } from "@/components/app/audit/IssueCard"
 import { PageTypeIcon } from "@/components/app/audit/PageTypeIcon"
 import { bandColor, ScoreRing, Tag } from "@/components/app/audit/visuals"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { getAuditRun, getDoneKeys } from "@/db/audits"
 import { THRESHOLDS } from "@/lib/audit/config"
 import { CATEGORIES, resolveIssues, scorePage } from "@/lib/audit/score"
@@ -20,7 +20,7 @@ const loadAuditPage = createServerFn()
   .validator((input: { runId: string; pageId: string }) => input)
   .handler(async ({ data: { runId, pageId } }) => {
     await requireUser()
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/audits")
     if (!workspace) return null
 
     const [run, done] = await Promise.all([getAuditRun(workspace.id, runId), getDoneKeys(workspace.id)])

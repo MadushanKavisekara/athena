@@ -5,7 +5,7 @@ import { searchconsole } from "@/lib/google/api"
 // require, which the Worker bundle cannot do. English is registered below.
 import countries from "i18n-iso-countries/index"
 import en from "i18n-iso-countries/langs/en.json"
-import { requireWorkspaceAccess, requireUser } from "@/lib/auth/access"
+import { requirePageAccess, requireUser } from "@/lib/auth/access"
 import { createGoogleOAuthClient, persistClientTokens } from "./oauth"
 import {
   getStoredGoogleCredential,
@@ -46,7 +46,7 @@ import {
   RequestLimitError,
 } from "@/lib/requestLimits"
 
-const performanceWorkspace = requireWorkspaceAccess
+const performanceWorkspace = (workspaceId: string) => requirePageAccess(workspaceId, "/organic")
 countries.registerLocale(en)
 export const countryOptions = Object.entries(countries.getAlpha3Codes())
   .map(([code]) => ({
@@ -593,7 +593,7 @@ export function performanceTotals(matrix: Matrix) {
 
 async function authorizedPerformanceQuery(
   workspaceId: string,
-  workspace: Awaited<ReturnType<typeof requireWorkspaceAccess>>
+  workspace: Awaited<ReturnType<typeof requirePageAccess>>
 ) {
   const user = await requireUser()
   const stored = await getStoredGoogleCredential(workspaceId)
@@ -606,12 +606,12 @@ async function authorizedPerformanceQuery(
   let tokenSave: Promise<unknown> | undefined
   const query = cachedPerformanceQuery(
     performanceCacheScope({
-      ownerEmail: user.email,
+      ownerEmail: workspace.ownerEmail,
       workspaceId,
       property: workspace.gscProperty,
       refreshToken: stored.tokens.refresh_token,
     }),
-    performanceCacheTag(user.email, workspaceId),
+    performanceCacheTag(workspace.ownerEmail, workspaceId),
     async (request) => {
       budget ??= consumeRequestLimit(
         "performance",
