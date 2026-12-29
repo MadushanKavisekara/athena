@@ -1,7 +1,7 @@
 import { createMiddleware, createStart } from "@tanstack/react-start"
 import { env, waitUntil } from "cloudflare:workers"
 import { requestStorage, type RequestState } from "@/server/context"
-import { createNonce, guardRequest } from "@/server/gate"
+import { createNonce, guardRequest, isAgentPath } from "@/server/gate"
 
 /**
  * Remembers how fresh a visitor's reads must be. D1 serves reads from the
@@ -26,7 +26,10 @@ function bookmarkFrom(request: Request) {
 const gate = createMiddleware().server(async ({ request, handlerType, next }) => {
   const database = (env as { DB?: D1Database }).DB
   const bookmark = bookmarkFrom(request)
-  const session = database?.withSession ? database.withSession(bookmark ?? "first-unconstrained") : undefined
+  // Agents send no cookies, so they read the main copy: a key must work the
+  // moment it's issued and stop the moment it's taken away.
+  const agent = isAgentPath(new URL(request.url).pathname)
+  const session = database?.withSession ? database.withSession(agent ? "first-primary" : bookmark ?? "first-unconstrained") : undefined
   const state: RequestState = {
     database: session ?? database,
     waitUntil: (promise) => waitUntil(promise),
@@ -41,7 +44,7 @@ const gate = createMiddleware().server(async ({ request, handlerType, next }) =>
       next: async () => (await next()).response,
     })
     const latest = session?.getBookmark()
-    if (latest && latest !== bookmark) {
+    if (latest && latest !== bookmark && !agent) {
       try {
         response.headers.append("Set-Cookie", `${BOOKMARK_COOKIE}=${latest}; Path=/; Max-Age=86400; HttpOnly; SameSite=Lax; Secure`)
       } catch {

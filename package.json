@@ -30,6 +30,7 @@
     "test:profile-photos": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-profile-photos.ts",
     "test:accounts": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-accounts.ts",
     "test:access": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-access.ts",
+    "test:agents": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-agents.ts",
     "test:sidebar": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-sidebar.ts",
     "audit:run": "tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/audit-run.ts",
     "test:audit": "tsx --import ./scripts/server-cli.mjs scripts/test-audit.ts",
@@ -50,6 +51,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
+    "@modelcontextprotocol/server": "2.6.0",
     "@posthog/rrweb-replay": "0.0.18",
     "@radix-ui/react-checkbox": "^1.3.11",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -77,6 +79,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.2",
+    "@modelcontextprotocol/client": "2.6.0",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^20",
