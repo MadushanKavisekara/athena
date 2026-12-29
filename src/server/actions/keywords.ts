@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { and, eq, ne, sql } from "drizzle-orm"
@@ -38,7 +38,7 @@ export async function saveKeywordPosition(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid position." }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/keywords", "edit")
   const { workspaceId, keyword, date, position, targetUrl, volume, difficulty } = parsed.data
   const [workspace] = await db.select({ id: workspaces.id }).from(workspaces)
     .where(eq(workspaces.id, workspaceId)).limit(1)
@@ -110,7 +110,7 @@ export async function addTargetKeywords(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid keywords." }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/keywords", "edit")
   const { workspaceId, keywords: list, priority, cluster, intent } = parsed.data
   if (!(await workspaceExists(workspaceId))) {
     return { ok: false, error: "Workspace not found." }
@@ -196,7 +196,7 @@ export async function updateTargetKeyword(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid keyword." }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/keywords", "edit")
   const data = parsed.data
 
   const [entry] = await db
@@ -262,7 +262,7 @@ export async function removeTargetKeyword(
   id: string,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/keywords", "edit")
   const [entry] = await db
     .select()
     .from(keywords)
@@ -299,7 +299,7 @@ export async function createBriefFromKeyword(
   id: string,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, ["/keywords", "/content"], "edit")
   const [entry] = await db
     .select()
     .from(keywords)

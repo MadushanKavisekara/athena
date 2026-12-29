@@ -3,61 +3,17 @@ import Link from "@/lib/router/link"
 import { useEffect, useState } from "react"
 import { useRouter as useTanstackRouter } from "@tanstack/react-router"
 import { usePathname } from "@/lib/router/navigation"
-import {
-  AuditIcon,
-  BookingIcon,
-  BookmarkIcon,
-  CalendarIcon,
-  ChartIcon,
-  DocIcon,
-  GearIcon,
-  GoogleIcon,
-  KeyIcon,
-  LinkIcon,
-  PeopleIcon,
-  PlayIcon,
-  ResultsIcon,
-  RouteIcon,
-  SearchIcon,
-  SparkIcon,
-  SwordIcon,
-} from "./NavIcons"
+import { GearIcon } from "./NavIcons"
+import { NAV_ICONS } from "./navIconMap"
 import { sidebarFooter, type NavGroup } from "@/app/siteConfig"
-import { WorkspaceSwitcher } from "./WorkspaceSwitcher"
+import { WorkspaceSwitcher, type SwitcherProps } from "./WorkspaceSwitcher"
 import { cx, focusRing } from "@/lib/utils"
-import type { Workspace } from "@/db/schema"
-
-const NAV_ICONS = {
-  "/research/keywords": KeyIcon,
-  "/research/competitors": SwordIcon,
-  "/research/backlinks": LinkIcon,
-  "/research/serp": ResultsIcon,
-  "/research/ai-visibility": SparkIcon,
-  "/research/saved": BookmarkIcon,
-  "/": ChartIcon,
-  "/organic": SearchIcon,
-  "/ai-search": SparkIcon,
-  "/visitors": PeopleIcon,
-  "/journeys": RouteIcon,
-  "/results": BookingIcon,
-  "/recordings": PlayIcon,
-  "/content": DocIcon,
-  "/audits": AuditIcon,
-  "/indexing": GoogleIcon,
-  "/keywords": KeyIcon,
-  "/competitors": SwordIcon,
-  "/backlinks": LinkIcon,
-  "/annotations": CalendarIcon,
-  "/settings": GearIcon,
-}
 
 export function Sidebar({
-  workspaces,
-  active,
+  switcher,
   groups,
 }: {
-  workspaces: Workspace[]
-  active: Workspace
+  switcher: SwitcherProps
   groups: NavGroup[]
 }) {
   const pathname = usePathname()
@@ -80,7 +36,7 @@ export function Sidebar({
     <nav className="flex h-full flex-col bg-(--bg)">
       {/* Exactly the top bar's height, so the two bottom lines meet. */}
       <div className="flex h-[52px] shrink-0 items-center border-b border-(--line) px-2">
-        <WorkspaceSwitcher workspaces={workspaces} active={active} />
+        <WorkspaceSwitcher {...switcher} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

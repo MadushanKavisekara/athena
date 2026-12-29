@@ -1,6 +1,6 @@
 import countries from "i18n-iso-countries/index"
 import english from "i18n-iso-countries/langs/en.json"
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requirePageAccess, requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
 import { safeErrorMessage } from "@/lib/security"
 import { POSTHOG_ERRORS, runHogQL } from "@/lib/posthog/api"
 import { getPostHogCredentials } from "@/lib/posthog/credentials"
@@ -15,7 +15,7 @@ import type { ActionResult } from "./metrics"
 /** One recording as rrweb events, kept as text so a long one stays quick to send. */
 export async function loadRecording(workspaceId: string, sessionId: string): Promise<{ ok: true; events: string } | { ok: false; error: string }> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/recordings")
   if (!/^[\w-]{8,64}$/.test(sessionId)) return { ok: false, error: "That recording doesn't exist." }
   const credentials = await getPostHogCredentials(workspaceId)
   if (!credentials) return { ok: false, error: "Connect PostHog in Settings, Integrations first." }

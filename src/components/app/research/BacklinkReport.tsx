@@ -1,4 +1,5 @@
 
+import { EditOnly } from "@/components/app/Access"
 import { useCallback, useMemo, useState } from "react"
 import { Table, TableBody, TableCell, TableHead, TableRoot, TableRow } from "@/components/Table"
 import type { ResearchRow } from "@/lib/dataforseo/types"
@@ -94,7 +95,7 @@ export function BacklinkReport({ workspaceId, run, meta, refresh, collectedAt }:
 
   return <div className="space-y-3">
     <ReportTitle title={input.target} meta={meta}>
-      <SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName} view={{ search, sort: table.sort, direction: table.direction, pageUrl: "", filters: { show } }} />
+      <EditOnly><SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName} view={{ search, sort: table.sort, direction: table.direction, pageUrl: "", filters: { show } }} /></EditOnly>
       <ExportButton filename={`backlinks-${input.target.replace(/[^a-z0-9]+/gi, "-")}.csv`} context={[`Backlinks to ${input.target}`, meta]}
         headers={["Linking site", "Strength (DataForSEO, of 100)", "Linking page title", "Linking page", "Anchor", "Points to", "Follow", "Link type", "First seen", "Last seen"]}
         rows={() => table.sorted.map((r) => [r.label, strength(r), r.title, r.sourceUrl, r.anchor, r.url, r.dofollow, r.linkType, r.firstSeen, r.observedAt])} />

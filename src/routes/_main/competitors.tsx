@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
@@ -21,7 +22,7 @@ import {
   RemoveCompetitorButton,
   UploadPositionsDialog,
 } from "@/components/app/CompetitorControls"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import {
   getCompetitorCards,
   getKeywordComparison,
@@ -52,7 +53,7 @@ const loadCompetitors = createServerFn()
   .validator(searchInput)
   .handler(async ({ data: params }) => {
     await requireUser()
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/competitors")
     if (!workspace) return null
 
     const cards = await getCompetitorCards(workspace.id)
@@ -101,7 +102,7 @@ function CompetitorsPage() {
       <PageHeader
         title="Competitors"
         actions={
-          <>
+          <EditOnly>
             <AddCompetitorDialog workspaceId={workspace.id} />
             {cards.length > 0 && (
               <UploadPositionsDialog
@@ -111,7 +112,7 @@ function CompetitorsPage() {
                 defaultDate={defaultDate}
               />
             )}
-          </>
+          </EditOnly>
         }
       />
 
@@ -231,7 +232,7 @@ function CompetitorSummary({ workspaceId, card }: { workspaceId: string; card: C
           <p className="truncate text-sm font-medium text-(--fg)">{card.name}</p>
           {card.name !== card.domain && <p className="truncate text-xs text-(--muted-2)">{card.domain}</p>}
         </div>
-        <RemoveCompetitorButton workspaceId={workspaceId} competitorId={card.id} domain={card.domain} />
+        <EditOnly><RemoveCompetitorButton workspaceId={workspaceId} competitorId={card.id} domain={card.domain} /></EditOnly>
       </div>
       <div className="panel flex-1 p-4">
         {latest ? (
@@ -353,13 +354,15 @@ function ComparisonTable({
                 })}
                 <TableCell className="text-right">
                   {(r.status === "gap" || r.status === "behind" || r.isTarget) && (
-                    <AddTargetButton
-                      workspaceId={workspaceId}
-                      keyword={r.keyword}
-                      volume={r.volume}
-                      difficulty={r.difficulty}
-                      isTarget={r.isTarget}
-                    />
+                    <EditOnly pages={["/competitors", "/keywords"]}>
+                      <AddTargetButton
+                        workspaceId={workspaceId}
+                        keyword={r.keyword}
+                        volume={r.volume}
+                        difficulty={r.difficulty}
+                        isTarget={r.isTarget}
+                      />
+                    </EditOnly>
                   )}
                 </TableCell>
               </TableRow>

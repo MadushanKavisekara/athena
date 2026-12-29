@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { and, eq } from "drizzle-orm"
-import { requireWorkspaceAccess } from "@/lib/auth/access"
+import { requirePageAccess } from "@/lib/auth/access"
 import { currentUser } from "@/lib/auth/users"
 import { consumeRequestLimit, REQUEST_LIMITS } from "@/lib/requestLimits"
 import { revalidatePath } from "@/server/request"
@@ -21,12 +21,12 @@ const question = z.string().trim().min(3, "Write a question of at least a few wo
 const platforms = z.array(z.enum(AI_PLATFORMS.map((p) => p.id) as [AiPlatformId, ...AiPlatformId[]])).min(1).max(4)
 const approved = z.number().int().min(0).max(100_000_000)
 
-async function scopeFor(workspaceId: string) {
+async function scopeFor(workspaceId: string, page = "/ai-search") {
   const user = await currentUser()
   if (!user) throw new Error("Sign in first.")
-  const workspace = await requireWorkspaceAccess(workspaceId)
+  const workspace = await requirePageAccess(workspaceId, page, "edit")
   await consumeRequestLimit("research-actions", user.email, REQUEST_LIMITS.actions)
-  return { workspace, scope: { workspaceId: workspace.id, ownerEmail: user.email } }
+  return { workspace, scope: { workspaceId: workspace.id, ownerEmail: workspace.ownerEmail } }
 }
 
 const failure = (error: unknown) =>
@@ -96,7 +96,7 @@ export async function setWeeklyAiCheck(workspaceId: string, weekly: boolean, cho
  */
 export async function checkAiOverviews(workspaceId: string, keywordIds: string[], approvedMicrosEach: number): Promise<PaidCheckResult & { checked?: number }> {
   try {
-    const { workspace, scope } = await scopeFor(workspaceId)
+    const { workspace, scope } = await scopeFor(workspaceId, "/keywords")
     const ids = z.array(z.string().min(1).max(100)).min(1).max(5).parse(keywordIds)
     const rows = await db.select({ id: keywords.id, keyword: keywords.keyword }).from(keywords)
       .where(and(eq(keywords.workspaceId, workspace.id), inList(keywords.id, ids)))

@@ -1,8 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getOpenWorkspace, getPageWorkspace } from "@/lib/workspace"
+import { firstPage } from "@/lib/access"
+import { resolveHiddenPages } from "@/lib/sidebarOrder"
 import { plainSearch, searchInput } from "@/lib/router/search"
 import { pageTitle } from "@/lib/pageTitle"
 import { buildOverview } from "@/server/overview"
@@ -12,9 +14,15 @@ const loadOverview = createServerFn()
   .validator(searchInput)
   .handler(async ({ data: params }) => {
     await requireUser()
-    const { workspace } = await getActiveWorkspace()
-    if (!workspace) return null
-    return buildOverview(workspace, params, { searchDetail: false })
+    const { workspace, access } = await getPageWorkspace("/")
+    if (!workspace) {
+      // Signing in lands here. Without the Overview, open their first page instead.
+      const open = (await getOpenWorkspace()).workspace
+      const page = open && firstPage(access, resolveHiddenPages(open.hiddenPages))
+      if (page) throw redirect({ href: page })
+      return null
+    }
+    return buildOverview(workspace, params, { searchDetail: false, access })
   })
 
 export type OverviewPageData = Awaited<ReturnType<typeof loadOverview>>

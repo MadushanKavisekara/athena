@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { z } from "zod"
@@ -38,13 +38,15 @@ export async function createAnnotation(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  const workspace = await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/annotations", "edit")
 
   const { scope, workspaceId, ...rest } = parsed.data
+  // Only the owner can mark an event on all of their websites at once.
+  const everywhere = scope === "all" && workspace.ownerEmail === user.email
   await db.insert(annotations).values({
     id: `ann_${crypto.randomUUID()}`,
-    ownerEmail: user.email,
-    workspaceId: scope === "all" ? null : workspaceId,
+    ownerEmail: workspace.ownerEmail,
+    workspaceId: everywhere ? null : workspaceId,
     ...rest,
     description: rest.description ?? null,
   })

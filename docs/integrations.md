@@ -180,7 +180,7 @@ charge** lets you record the verified amount, including zero if no charge was
 made. This releases the reservation without sending another request. If a
 response cannot be read, the provider's reported charge is still recorded.
 
-Credentials, saved research and budgets are private to the signed-in person
+Credentials, saved research and budgets belong to the signed-in person
 within the selected workspace. Disconnecting
 removes the provider secret, but preserves saved results
 and spending records. Removing the user or workspace cascades to the new data.

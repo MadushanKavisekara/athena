@@ -1,3 +1,4 @@
+import { EditOnly, OwnerOnly, useAccess, useCanEdit } from "@/components/app/Access"
 import Link from "@/lib/router/link"
 import { PageHeader } from "@/components/app/PageHeader"
 import { EmptyState } from "@/components/app/Panel"
@@ -24,16 +25,23 @@ const EMPTY: Record<ExplorerKind, { title: string; description: string }> = {
 }
 
 function AccountBadge({ summary }: { summary: ConnectionSummary }) {
+  const mine = useAccess().role === "owner"
+  const canSearch = useCanEdit("/research")
+  // The account is the owner's: people who edit see what is left to spend.
+  if (!canSearch || (!mine && !summary.connected)) return null
   if (!summary.connected) return <Link href="/settings/integrations?source=dataforseo" className={cx("text-xs text-(--accent) hover:underline", focusRing)}>Connect DataForSEO</Link>
   const used = summary.dailyLimitMicros > 0 ? Math.min(100, summary.usedMicros / summary.dailyLimitMicros * 100) : 100
-  return <Link href="/settings/integrations?source=dataforseo" title="DataForSEO balance and today's research spending. Manage in Settings, Integrations."
-    className={cx("inline-flex items-center gap-2 rounded-md px-1.5 py-1 text-xs tabular-nums text-(--muted-2) hover:text-(--fg-2)", focusRing)}>
+  const look = "inline-flex items-center gap-2 rounded-md px-1.5 py-1 text-xs tabular-nums text-(--muted-2)"
+  const spending = <>
     <span className="size-1.5 rounded-full bg-(--good)" aria-hidden />
     {summary.balance !== null && <span>{money(summary.balance * 1_000_000)} balance</span>}
     <span role="meter" aria-label="Research spending today" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}
       className="inline-block h-1 w-12 overflow-hidden rounded-full bg-(--ink)/[0.08]"><span className="block h-full rounded-full bg-(--warn)" style={{ width: `${used}%` }} /></span>
     <span>{money(summary.usedMicros)} of {money(summary.dailyLimitMicros)} today</span>
-  </Link>
+  </>
+  if (!mine) return <span title="The owner's DataForSEO balance and today's research spending." className={look}>{spending}</span>
+  return <Link href="/settings/integrations?source=dataforseo" title="DataForSEO balance and today's research spending. Manage in Settings, Integrations."
+    className={cx(look, "hover:text-(--fg-2)", focusRing)}>{spending}</Link>
 }
 
 /** One SEO Explorer page, drawn from what loadResearchExplorer returned. */
@@ -57,7 +65,7 @@ export function ResearchExplorerPage({ data }: { data: ResearchExplorerData | nu
       workspaceId,
       run,
       meta,
-      refresh: <RefreshButton key="refresh" workspaceId={workspaceId} input={run.input} prices={summary.prices} connected={summary.connected} />,
+      refresh: <EditOnly key="refresh"><RefreshButton workspaceId={workspaceId} input={run.input} prices={summary.prices} connected={summary.connected} /></EditOnly>,
     }
     report = kind === "keywords" ? <KeywordReport key={run.id} {...props} />
       : kind === "competitors" ? <CompetitorReport key={run.id} {...props} />
@@ -69,16 +77,16 @@ export function ResearchExplorerPage({ data }: { data: ResearchExplorerData | nu
 
   return <>
     {header}
-    <SearchBar key={`${workspaceId}:${JSON.stringify(initial)}`} workspaceId={workspaceId} initial={initial} prices={summary.prices} connected={summary.connected} recent={recent} />
-    {!summary.connected && <Notice className="mb-4" title="Connect DataForSEO to search">
+    <EditOnly><SearchBar key={`${workspaceId}:${JSON.stringify(initial)}`} workspaceId={workspaceId} initial={initial} prices={summary.prices} connected={summary.connected} recent={recent} /></EditOnly>
+    {!summary.connected && <OwnerOnly><Notice className="mb-4" title="Connect DataForSEO to search">
       Your saved research stays available. <Link href="/settings/integrations?source=dataforseo" className="text-(--accent) hover:underline">Connect in Settings, Integrations</Link>.
-    </Notice>}
+    </Notice></OwnerOnly>}
     {requestedMissing && <p role="status" className="mb-4 text-sm text-(--warn-text)">That research is not in your current workspace.</p>}
     {elsewhere && <p role="status" className="mb-4 text-sm text-(--warn-text)">This collection belongs to another tool. <Link className="underline" href={`${researchPath(elsewhere.kind)}?run=${elsewhere.id}`}>Open it there</Link>.</p>}
     {selected?.error && <p role="status" className="mb-3 text-sm text-(--warn-text)">{selected.error}</p>}
     {unresolved && <section className="card mb-4 px-5 py-4 text-sm">
       <p className="break-words text-(--warn-text)">{selected.status === "running" ? "This search is running or its response was interrupted." : "The final charge for this search is unknown."} Athena will not retry it. Its estimated cost stays held. Reference: {selected.reference}.</p>
-      <div className="mt-4"><ResearchChargeForm workspaceId={workspaceId} id={selected.id} /></div>
+      <OwnerOnly><div className="mt-4"><ResearchChargeForm workspaceId={workspaceId} id={selected.id} /></div></OwnerOnly>
     </section>}
     {report ?? (!unresolved && !selected?.error && <section className="card"><EmptyState {...EMPTY[kind as ExplorerKind]} /></section>)}
   </>

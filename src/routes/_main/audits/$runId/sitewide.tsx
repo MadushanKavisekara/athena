@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth/access"
 import { notFound } from "@/server/request"
 import { IssueCard } from "@/components/app/audit/IssueCard"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { getAuditRun, getDoneKeys } from "@/db/audits"
 import { SEVERITY_ORDER } from "@/lib/audit/score"
 import { doneState } from "@/lib/audit/done"
@@ -18,7 +18,7 @@ const loadSitewideFixes = createServerFn()
   .validator((input: { runId: string }) => input)
   .handler(async ({ data: { runId } }) => {
     await requireUser()
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/audits")
     if (!workspace) return null
 
     const [run, done] = await Promise.all([getAuditRun(workspace.id, runId), getDoneKeys(workspace.id)])

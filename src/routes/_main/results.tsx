@@ -10,7 +10,7 @@ import { visitorPage } from "@/server/visitorPage"
 
 const loadResultsPage = createServerFn()
   .validator(searchInput)
-  .handler(({ data: params }) => visitorPage(params, async (source, { range, compare }) => {
+  .handler(({ data: params }) => visitorPage("/results", params, async (source, { range, compare }) => {
     const { current, previous } = await loadResults(source, range, compare)
     return {
       results: {

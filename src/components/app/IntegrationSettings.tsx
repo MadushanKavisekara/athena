@@ -30,11 +30,10 @@ export function ShareLinkSettings({
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-lg text-[13px] text-(--muted)">
-          Off. Turn it on to get a private address you can send to a teammate,
-          your boss or anyone else. It opens this website&apos;s Overview,
-          read-only, with no sign-in.
+          Off. Turn it on to get a private address anyone can open without
+          signing in. It shows this website&apos;s Overview and nothing else.
         </p>
-        <Button isLoading={pending} onClick={() => run(() => createShareLink(workspaceId))}>
+        <Button variant="secondary" isLoading={pending} onClick={() => run(() => createShareLink(workspaceId))}>
           Turn on share link
         </Button>
         <StatusMessage state={status} />

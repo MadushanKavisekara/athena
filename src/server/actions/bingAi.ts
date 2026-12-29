@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { and, eq } from "drizzle-orm"
@@ -16,7 +16,7 @@ export async function importBingAiReport(
   formData: FormData,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/ai-search", "edit")
   const workspaceId = String(formData.get("workspaceId") ?? "")
   const periodFrom = String(formData.get("periodFrom") ?? "")
   const periodTo = String(formData.get("periodTo") ?? "")
@@ -55,7 +55,7 @@ export async function importBingAiReport(
 
 export async function deleteBingAiImport(workspaceId: string, importId: string) {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/ai-search", "edit")
   await db
     .delete(bingAiImports)
     .where(and(eq(bingAiImports.id, importId), eq(bingAiImports.workspaceId, workspaceId)))

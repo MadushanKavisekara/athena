@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import Link from "@/lib/router/link"
 import { PageHeader } from "@/components/app/PageHeader"
 import { StatCard } from "@/components/app/KpiCard"
@@ -17,7 +18,7 @@ export function KeywordRankingsPage({ data }: { data: KeywordRankingsPageData })
   return (
     <>
       <PageHeader title="Keywords" filters={filters} actions={
-        <AddKeywordPositionDialog workspaceId={workspaceId} defaultDate={filters.range.to} />
+        <EditOnly><AddKeywordPositionDialog workspaceId={workspaceId} defaultDate={filters.range.to} /></EditOnly>
       } />
 
       <KeywordTabs />

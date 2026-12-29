@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { z } from "zod"
@@ -42,7 +42,7 @@ export async function logCitationCheck(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" }
   }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/ai-search", "edit")
 
   const d = parsed.data
   await db.insert(aiCitations).values({

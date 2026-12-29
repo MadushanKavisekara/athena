@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { and, eq, sql } from "drizzle-orm"
@@ -36,7 +36,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
  */
 export async function addResearchKeywords(workspaceId: string, input: unknown): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, ["/research", "/keywords"], "edit")
   const parsed = researchKeywordsSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: "Choose between 1 and 100 keywords." }
   for (const row of parsed.data) {
@@ -56,7 +56,7 @@ export async function addResearchKeywords(workspaceId: string, input: unknown): 
 /** Puts Planned cards on the content board, skipping titles already there. */
 export async function addResearchIdeas(workspaceId: string, input: unknown): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, ["/research", "/content"], "edit")
   const parsed = ideasSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: "Choose between 1 and 50 ideas." }
   const ideas = parsed.data.map((idea) => ({ ...idea, title: idea.title.charAt(0).toUpperCase() + idea.title.slice(1) }))

@@ -1,4 +1,5 @@
 
+import { EditOnly } from "@/components/app/Access"
 import { useMemo, useState, useTransition } from "react"
 import Link from "@/lib/router/link"
 import { RiCloseLine } from "@remixicon/react"
@@ -107,8 +108,8 @@ export function KeywordReport({ workspaceId, run, meta, refresh }: ReportProps) 
 
   return <div className="space-y-3">
     <ReportTitle title={input.target} meta={meta}>
-      <SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName}
-        view={{ search, sort: table.sort, direction: table.direction, pageUrl, filters: { position, intent, difficulty } }} />
+      <EditOnly><SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName}
+        view={{ search, sort: table.sort, direction: table.direction, pageUrl, filters: { position, intent, difficulty } }} /></EditOnly>
       <ExportButton filename={`keywords-${input.target.replace(/[^a-z0-9]+/gi, "-")}.csv`} context={[`Keywords for ${input.target}`, meta]}
         headers={["Keyword", "Intent", "Position", "Change", "Est. traffic", "Volume", "Difficulty", "CPC (USD)", "Page"]}
         rows={() => table.sorted.map((r) => [r.label, r.intent, r.position, r.positionChange, r.estimatedTraffic, r.volume, r.difficulty, r.cpc, r.url])} />
@@ -145,10 +146,10 @@ export function KeywordReport({ workspaceId, run, meta, refresh }: ReportProps) 
           <caption className="sr-only">Keywords {input.target} ranks for</caption>
           <TableHead>
             <TableRow>
-              <TableHeaderCell className="w-9 pr-0">
+              <EditOnly><TableHeaderCell className="w-9 pr-0">
                 <Checkbox className={tick} aria-label="Select all keywords on this page" checked={allShown}
                   onCheckedChange={(on) => table.shown.forEach((r) => toggle(r.label, on === true))} />
-              </TableHeaderCell>
+              </TableHeaderCell></EditOnly>
               <SortHeader table={table} column="label" label="Keyword" first="asc" className="w-[32%] min-w-56" />
               <SortHeader table={table} column="position" label="Position" first="asc" className="text-right" />
               {hasTraffic && <SortHeader table={table} column="estimatedTraffic" label="Traffic" className="text-right" />}
@@ -162,7 +163,7 @@ export function KeywordReport({ workspaceId, run, meta, refresh }: ReportProps) 
           </TableHead>
           <TableBody>
             {table.shown.map((row) => <TableRow key={`${row.label}-${row.url}`}>
-              <TableCell className="w-9 pr-0"><Checkbox className={tick} aria-label={`Select ${row.label}`} checked={selected.has(row.label)} onCheckedChange={(on) => toggle(row.label, on === true)} /></TableCell>
+              <EditOnly><TableCell className="w-9 pr-0"><Checkbox className={tick} aria-label={`Select ${row.label}`} checked={selected.has(row.label)} onCheckedChange={(on) => toggle(row.label, on === true)} /></TableCell></EditOnly>
               <TableCell className="max-w-0 min-w-56"><div className="flex min-w-0 items-center"><span className="truncate text-(--fg)" title={row.label}>{row.label}</span><IntentBadge intent={row.intent} /></div></TableCell>
               <TableCell className="whitespace-nowrap text-right tabular-nums">{row.position ?? dash}<Change row={row} /></TableCell>
               {hasTraffic && <TableCell className="text-right tabular-nums">{row.estimatedTraffic != null ? whole(row.estimatedTraffic) : dash}</TableCell>}
@@ -185,8 +186,8 @@ export function KeywordReport({ workspaceId, run, meta, refresh }: ReportProps) 
       <Pager table={table} total={rows.length}>
         {chosen.length > 0 ? <>
           <span className="tabular-nums text-(--fg-2)">{chosen.length} selected</span>
-          <button type="button" disabled={pending} onClick={() => send("keywords")} className={cx(quietButton, "text-(--accent) hover:text-(--accent)")}>Add to Keywords</button>
-          <button type="button" disabled={pending} onClick={() => send("board")} className={quietButton}>Add to content board</button>
+          <EditOnly pages={["/research", "/keywords"]}><button type="button" disabled={pending} onClick={() => send("keywords")} className={cx(quietButton, "text-(--accent) hover:text-(--accent)")}>Add to Keywords</button></EditOnly>
+          <EditOnly pages={["/research", "/content"]}><button type="button" disabled={pending} onClick={() => send("board")} className={quietButton}>Add to content board</button></EditOnly>
           <button type="button" onClick={() => setSelected(new Set())} className={quietButton}>Clear</button>
         </> : status ? <StatusMessage state={status} className="text-xs" /> : <span>Tick keywords to add them to Keywords or the content board.</span>}
       </Pager>

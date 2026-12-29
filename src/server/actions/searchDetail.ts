@@ -1,4 +1,4 @@
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 import { getDimensionWithChange } from "@/lib/searchDetail"
 import { isoDateSchema } from "@/lib/outcomes"
 import { loadPerformance } from "@/lib/google/performance"
@@ -12,7 +12,7 @@ import { organicTables, querySupportedFor } from "@/server/organicTables"
  */
 export async function loadTopSearches(workspaceId: string, from: string, to: string, compareFrom: string, compareTo: string) {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/organic")
   for (const date of [from, to, compareFrom, compareTo]) isoDateSchema.parse(date)
   const range = { from, to }, compare = { from: compareFrom, to: compareTo }
   const [queries, pages] = await Promise.all([
@@ -31,7 +31,7 @@ export async function loadTopSearches(workspaceId: string, from: string, to: str
  */
 export async function loadOrganicTables(workspaceId: string, params: SearchParams) {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/organic")
   const filters = resolvePerformanceFilters(params)
   const querySupported = querySupportedFor(filters)
   const report = await loadPerformance(workspaceId, { ...filters, dimension: querySupported ? "query" : "page" })

@@ -1,4 +1,5 @@
 
+import { EditOnly } from "@/components/app/Access"
 import * as React from "react"
 import Link from "@/lib/router/link"
 import { RiArrowDownSLine } from "@remixicon/react"
@@ -131,6 +132,7 @@ export function IssueCard({
             <p className="mt-3 text-xs text-(--muted-2)">
               <span className="text-(--fg-3)">Where:</span> {issue.where}
             </p>
+            <EditOnly>
             <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-md border border-(--raised) px-3 py-2 text-sm text-(--fg) hover:border-(--line-strong)">
               <input
                 type="checkbox"
@@ -141,6 +143,7 @@ export function IssueCard({
               />
               Mark as done
             </label>
+            </EditOnly>
           </section>
         </div>
       )}

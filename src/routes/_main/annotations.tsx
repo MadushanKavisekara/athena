@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
@@ -6,14 +7,14 @@ import { PageSkeleton } from "@/components/app/PageSkeleton"
 import { Panel } from "@/components/app/Panel"
 import { AddAnnotationDialog } from "@/components/app/AnnotationForm"
 import { AnnotationList } from "@/components/app/AnnotationList"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { getAnnotations } from "@/db/queries"
 import { toISO, latestCompleteDate } from "@/lib/dates"
 import { pageTitle } from "@/lib/pageTitle"
 
 const loadAnnotations = createServerFn().handler(async () => {
   await requireUser()
-  const { workspace } = await getActiveWorkspace()
+  const { workspace } = await getPageWorkspace("/annotations")
   if (!workspace) return null
 
   const annotations = await getAnnotations(workspace.id)
@@ -44,11 +45,13 @@ function AnnotationsPage() {
       <Panel
         title="Timeline"
         actions={
-          <AddAnnotationDialog
-            workspaceId={workspaceId}
-            workspaceName={workspaceName}
-            defaultDate={defaultDate}
-          />
+          <EditOnly>
+            <AddAnnotationDialog
+              workspaceId={workspaceId}
+              workspaceName={workspaceName}
+              defaultDate={defaultDate}
+            />
+          </EditOnly>
         }
       >
         <AnnotationList annotations={annotations} />

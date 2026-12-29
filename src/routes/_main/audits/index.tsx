@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import {
   getAuditConfig,
   getAuditRun,
@@ -28,7 +28,7 @@ const loadAudits = createServerFn()
   .handler(async ({ data: params }) => {
     await requireUser()
     const runParam = params.run
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/audits")
     if (!workspace) return null
 
     const [runs, config, done] = await Promise.all([

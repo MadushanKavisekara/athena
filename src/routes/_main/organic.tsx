@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { plainSearch, searchInput } from "@/lib/router/search"
 import { pageTitle } from "@/lib/pageTitle"
 import {
@@ -217,7 +217,7 @@ const loadOrganic = createServerFn()
   .handler(async ({ data: params }) => {
     await requireUser()
     const filters = resolvePerformanceFilters(params)
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/organic")
     if (!workspace) return null
     const [view, breakdown] = await Promise.all([
       performanceView(workspace.id, workspace.domain, filters),

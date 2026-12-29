@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only"
 import { isNotFound, isRedirect } from "@tanstack/react-router"
 import { decodeCall } from "@/lib/rpc/encode"
 import { requestState } from "@/server/context"
+import { EditError } from "@/lib/auth/access"
 import { actionModules } from "./registry"
 
 /**
@@ -22,6 +23,8 @@ export async function dispatchAction(body: FormData) {
     return { value, changed: requestState()?.changed ?? false }
   } catch (error) {
     if (isRedirect(error) || isNotFound(error)) throw error
+    // Someone who may only look: say so in the form's own message.
+    if (error instanceof EditError) return { value: { ok: false, error: error.message }, changed: false }
     console.error(`The ${name} action failed.`, error instanceof Error ? error.message : "")
     throw new Error("Something went wrong. Please try again.")
   }

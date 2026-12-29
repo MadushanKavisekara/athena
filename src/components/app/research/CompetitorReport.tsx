@@ -1,4 +1,5 @@
 
+import { EditOnly } from "@/components/app/Access"
 import { useCallback, useMemo, useState } from "react"
 import Link from "@/lib/router/link"
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRoot, TableRow } from "@/components/Table"
@@ -30,7 +31,7 @@ export function CompetitorReport({ workspaceId, run, meta, refresh }: ReportProp
 
   return <div className="space-y-3">
     <ReportTitle title={input.target} meta={meta}>
-      <SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName} view={{ search, sort: table.sort, direction: table.direction, pageUrl: "" }} />
+      <EditOnly><SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName} view={{ search, sort: table.sort, direction: table.direction, pageUrl: "" }} /></EditOnly>
       <ExportButton filename={`competitors-${input.target.replace(/[^a-z0-9]+/gi, "-")}.csv`} context={[`Competitors of ${input.target}`, meta]}
         headers={["Domain", "Shared keywords", "Their keywords", "Avg. position", "Top 10", "Est. traffic"]}
         rows={() => table.sorted.map((r) => [r.label, r.intersections, r.keywords, r.avgPosition, r.top10, r.estimatedTraffic])} />

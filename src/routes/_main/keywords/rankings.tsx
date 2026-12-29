@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { resolveFilters } from "@/lib/searchParams"
 import { plainSearch, searchInput } from "@/lib/router/search"
 import { pageTitle } from "@/lib/pageTitle"
@@ -13,7 +13,7 @@ const loadKeywordRankings = createServerFn()
   .handler(async ({ data: params }) => {
     await requireUser()
     const filters = resolveFilters(params)
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/keywords")
     if (!workspace) return null
 
     const rows = await getKeywordsWithRankings(workspace.id, filters.range)

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { Panel } from "@/components/app/Panel"
@@ -6,13 +6,15 @@ import { PageSkeleton } from "@/components/app/PageSkeleton"
 import { WorkspaceBasicsForm } from "@/components/app/WorkspaceBasicsForm"
 import { DeleteWorkspaceButton } from "@/components/app/DeleteWorkspaceButton"
 import { ArchiveWorkspaceButton } from "@/components/app/ArchiveWorkspaceButtons"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getOpenWorkspace } from "@/lib/workspace"
 import { pageTitle } from "@/lib/pageTitle"
 
 const loadWorkspaceSettings = createServerFn().handler(async () => {
   await requireUser()
-  const { workspace } = await getActiveWorkspace()
-  if (!workspace) return null
+  const { workspace, access, preview } = await getOpenWorkspace()
+  if (!workspace || preview) return null
+  // In a workspace someone shared, Settings holds only your own profile.
+  if (access.role !== "owner") throw redirect({ to: "/settings/profile" })
   return { workspace }
 })
 

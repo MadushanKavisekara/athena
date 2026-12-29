@@ -1,4 +1,5 @@
 
+import { EditOnly, useCanEdit } from "@/components/app/Access"
 import * as React from "react"
 import Link from "@/lib/router/link"
 import {
@@ -445,6 +446,7 @@ function ContentRow({
   defaultDate: string
   keywordOptions: string[]
 }) {
+  const canChange = useCanEdit()
   const [open, setOpen] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
 
@@ -482,7 +484,7 @@ function ContentRow({
           <span className="text-sm text-(--fg-3)">-</span>
         )}
       </td>
-      <td className="px-4 py-3 text-right">
+      {canChange && <td className="px-4 py-3 text-right">
         <div className="flex justify-end gap-1">
           <Button
             variant="ghost"
@@ -515,7 +517,7 @@ function ContentRow({
             onOpenChange={setDeleting}
           />
         </div>
-      </td>
+      </td>}
     </tr>
   )
 }
@@ -614,7 +616,7 @@ export function ContentTable({
             <th className="px-4 py-2">{heading("Due", "planned")}</th>
             <th className="px-4 py-2">{heading("Published", "published")}</th>
             <th className="px-4 py-2">URL</th>
-            <th className="px-4 py-2 text-right">Actions</th>
+            <EditOnly><th className="px-4 py-2 text-right">Actions</th></EditOnly>
           </tr>
         </thead>
         <tbody>

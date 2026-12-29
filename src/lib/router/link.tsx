@@ -1,4 +1,6 @@
 import { Link as RouterLink } from "@tanstack/react-router"
+import { useAccess } from "@/components/app/Access"
+import { canFollow } from "@/lib/access"
 import type { AnchorHTMLAttributes, ComponentProps, Ref } from "react"
 
 type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
@@ -12,8 +14,15 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   ref?: Ref<HTMLAnchorElement>
 }
 
-/** A link inside the app: navigates without a full page load. */
+/**
+ * A link inside the app: navigates without a full page load. In a workspace
+ * someone shared, a link to a page they left out is plain content, and a link
+ * to the owner's settings isn't there at all.
+ */
 export default function Link({ href, prefetch, replace, scroll, ...rest }: Props) {
+  const follow = canFollow(useAccess(), href)
+  if (follow === "hidden") return null
+  if (follow === "plain") return <span className={rest.className} title={rest.title}>{rest.children}</span>
   // Server routes (signing in, connecting Google) aren't pages: the router
   // would show "Page not found", so these load the address in full.
   if (href.startsWith("/api/")) return <a {...rest} href={href} />

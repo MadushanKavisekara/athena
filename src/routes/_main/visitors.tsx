@@ -9,7 +9,7 @@ import { visitorPage } from "@/server/visitorPage"
 
 const loadVisitors = createServerFn()
   .validator(searchInput)
-  .handler(({ data: params }) => visitorPage(params, async (source, { range, compare }) => {
+  .handler(({ data: params }) => visitorPage("/visitors", params, async (source, { range, compare }) => {
     const found = loadResults(source, range, compare).then(async ({ current, previous }) =>
       // Only the visit says which country a result came from.
       source.settings.hiddenCountry

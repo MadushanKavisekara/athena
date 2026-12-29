@@ -6,6 +6,7 @@ import { LOGIN_NONCE_COOKIE, loginRedirectUri, safeReturnTo } from "@/lib/auth/l
 import { SESSION_COOKIE, createSessionValue, sessionCookieOptions } from "@/lib/auth/session"
 import { isAllowed, recordSignIn, signUpUser } from "@/lib/auth/users"
 import { isSignupOpen } from "@/lib/auth/signup"
+import { isInvited } from "@/db/members"
 import { verifiedGoogleProfileSchema } from "@/lib/inputSchemas"
 import { redirectResponse, requestCookie } from "@/server/responses"
 
@@ -56,7 +57,8 @@ export const Route = createFileRoute("/api/auth/login/callback")({
         }
 
         if (!(await isAllowed(email))) {
-          const created = (await isSignupOpen()) && (await signUpUser(email))
+          // An invite to someone's workspace is enough to create an account.
+          const created = ((await isSignupOpen()) || (await isInvited(email))) && (await signUpUser(email))
           if (!created) return fail(request, "not-allowed", email)
         }
         await recordSignIn(email, name, picture)

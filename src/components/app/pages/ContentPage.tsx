@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import { PageHeader } from "@/components/app/PageHeader"
 import { Panel } from "@/components/app/Panel"
 import { StatCard } from "@/components/app/KpiCard"
@@ -33,6 +34,7 @@ export function ContentPage({ data }: { data: ContentPageData }) {
                 { id: "list", label: "List", href: "/content?view=list" },
               ]}
             />
+            <EditOnly>
             <ImportDialog
               entity="content"
               workspaceId={workspaceId}
@@ -44,6 +46,7 @@ export function ContentPage({ data }: { data: ContentPageData }) {
               defaultDate={defaultDate}
               keywordOptions={keywordOptions}
             />
+            </EditOnly>
           </>
         }
       />

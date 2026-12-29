@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { requireUser } from "@/lib/auth/access"
 import { PageSkeleton } from "@/components/app/PageSkeleton"
-import { getActiveWorkspace } from "@/lib/workspace"
+import { getPageWorkspace } from "@/lib/workspace"
 import { hasStoredGoogleCredential } from "@/lib/google/credentials"
 import {
   getIndexPages,
@@ -31,7 +31,7 @@ const loadIndexing = createServerFn()
   .validator(searchInput)
   .handler(async ({ data: params }) => {
     await requireUser()
-    const { workspace } = await getActiveWorkspace()
+    const { workspace } = await getPageWorkspace("/indexing")
     if (!workspace) return null
 
     const [connected, running, latest, pages, sitemapRun] = await Promise.all([

@@ -1,5 +1,5 @@
 
-import { requireUser, requireWorkspaceAccess } from "@/lib/auth/access"
+import { requireUser, requirePageAccess } from "@/lib/auth/access"
 
 import { revalidatePath } from "@/server/request"
 import { and, count, eq, sql } from "drizzle-orm"
@@ -56,7 +56,7 @@ export async function addCompetitor(
     name: formData.get("name") || undefined,
   })
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the website." }
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/competitors", "edit")
   const { workspaceId, domain, name } = parsed.data
 
   const workspace = await workspaceById(workspaceId)
@@ -85,7 +85,7 @@ export async function addCompetitor(
 
 export async function removeCompetitor(workspaceId: string, competitorId: string) {
   await requireUser()
-  await requireWorkspaceAccess(workspaceId)
+  await requirePageAccess(workspaceId, "/competitors", "edit")
   await db
     .delete(competitors)
     .where(and(eq(competitors.id, competitorId), eq(competitors.workspaceId, workspaceId)))
@@ -101,7 +101,7 @@ export async function uploadPositions(
   formData: FormData,
 ): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(String(formData.get("workspaceId") ?? ""))
+  await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/competitors", "edit")
   const workspaceId = String(formData.get("workspaceId") ?? "")
   const owner = String(formData.get("owner") ?? "")
   const fallbackDate = String(formData.get("date") ?? "") || toISO(new Date())
@@ -217,7 +217,7 @@ export async function addGapTarget(input: {
   difficulty: number | null
 }): Promise<ActionResult> {
   await requireUser()
-  await requireWorkspaceAccess(input.workspaceId)
+  await requirePageAccess(input.workspaceId, ["/competitors", "/keywords"], "edit")
   if (!(await workspaceById(input.workspaceId))) return { ok: false, error: "Workspace not found." }
   const [found] = await db
     .select()

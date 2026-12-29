@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import {
   Table,
   TableBody,
@@ -43,7 +44,7 @@ export function BingAiPanel({
   defaultTo: string
 }) {
   const upload = (
-    <BingAiImportDialog workspaceId={workspaceId} defaultFrom={defaultFrom} defaultTo={defaultTo} />
+    <EditOnly><BingAiImportDialog workspaceId={workspaceId} defaultFrom={defaultFrom} defaultTo={defaultTo} /></EditOnly>
   )
 
   if (!view) {
@@ -137,7 +138,7 @@ export function BingAiPanel({
           Bing shows a sample of citation activity, so totals can differ between its views.
           File: {selected.filename}
         </span>
-        <DeleteBingAiImportButton workspaceId={workspaceId} importId={selected.id} />
+        <EditOnly><DeleteBingAiImportButton workspaceId={workspaceId} importId={selected.id} /></EditOnly>
       </div>
     </Panel>
   )

@@ -1,3 +1,4 @@
+import { OwnerOnly, useCanEdit } from "@/components/app/Access"
 import * as React from "react"
 import Link from "@/lib/router/link"
 import { RiCheckLine, RiCloseLine, RiDeleteBinLine, RiExternalLinkLine, RiRefreshLine } from "@remixicon/react"
@@ -41,6 +42,7 @@ const day = (value: string) => {
 export function CitationTracker({ data }: { data: TrackerData }) {
   const { workspaceId, domain, questions, citations, schedule, answerMicros } = data
   const connected = answerMicros !== null
+  const canChange = useCanEdit()
   const [chosen, setChosen] = React.useState<AiPlatformId[]>(schedule.platforms)
   const [status, setStatus] = React.useState<Status>(null)
   const [progress, setProgress] = React.useState<{ done: number; total: number } | null>(null)
@@ -122,7 +124,7 @@ export function CitationTracker({ data }: { data: TrackerData }) {
             The questions you want AI assistants to answer with {domain} as a source.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {canChange && <div className="flex flex-wrap items-center gap-2">
           <AddQuestionsDialog workspaceId={workspaceId} />
           <AddCitationDialog workspaceId={workspaceId} defaultDate={data.today} />
           {connected && questions.length > 0 && (running ? (
@@ -135,7 +137,7 @@ export function CitationTracker({ data }: { data: TrackerData }) {
               Check all · up to {money((priceEach ?? 0) * questions.length)}
             </Button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <div className="card px-4 py-4">
@@ -182,9 +184,9 @@ export function CitationTracker({ data }: { data: TrackerData }) {
                     {columns.map((p) => (
                       <th key={p} className="w-20 px-1 py-2 text-center text-xs font-medium text-(--muted-2)">{NAME[p] ?? p}</th>
                     ))}
-                    <th className="w-36 py-2 pl-2 text-right text-xs font-medium text-(--muted-2)">
+                    {canChange && <th className="w-36 py-2 pl-2 text-right text-xs font-medium text-(--muted-2)">
                       <span className="sr-only">Actions</span>
-                    </th>
+                    </th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -196,7 +198,7 @@ export function CitationTracker({ data }: { data: TrackerData }) {
                           <Cell cell={latest.get(`${question}|${platform}`)} platform={platform} domain={domain} />
                         </td>
                       ))}
-                      <td className="py-2 pl-2 text-right whitespace-nowrap">
+                      {canChange && <td className="py-2 pl-2 text-right whitespace-nowrap">
                         {connected && (
                           <button
                             type="button"
@@ -209,7 +211,7 @@ export function CitationTracker({ data }: { data: TrackerData }) {
                           </button>
                         )}
                         <StopTracking workspaceId={workspaceId} question={question} disabled={running} />
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>
@@ -227,7 +229,9 @@ export function CitationTracker({ data }: { data: TrackerData }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2.5 text-xs text-(--muted-2)">
-        {connected ? (
+        {!canChange ? (
+          <span>{schedule.weekly ? "Checked every week." : "Checked by hand."}{schedule.lastRunAt ? ` Last weekly check ${day(schedule.lastRunAt)}.` : ""}</span>
+        ) : connected ? (
           <>
             <span className="flex flex-wrap items-center gap-1.5">
               Ask
@@ -256,10 +260,10 @@ export function CitationTracker({ data }: { data: TrackerData }) {
             {schedule.lastRunAt && <span>Last weekly check {day(schedule.lastRunAt)}</span>}
           </>
         ) : (
-          <span>
+          <OwnerOnly><span>
             <Link href="/settings/integrations?source=dataforseo" className="text-(--accent) hover:underline">Connect DataForSEO</Link>{" "}
             and Athena asks ChatGPT, Claude, Gemini and Perplexity for you, every week if you like. You can still log checks by hand.
-          </span>
+          </span></OwnerOnly>
         )}
       </div>
     </section>

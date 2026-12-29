@@ -82,7 +82,8 @@ reached only through authenticated server code. Every new
 action resolves the current user and active workspace before reading or writing.
 All users share one hosted database. Each workspace has an `owner_email`
 referencing `app_users.email`. Users only list, open and mutate their own
-workspaces, including Google connections, imports and background jobs.
+workspaces and the ones shared with them (see below). Google connections,
+imports and background jobs belong to the owner alone.
 Bing credentials and AI referral settings use keys scoped to the signed-in user.
 
 An estimate creates a quoted request. Collection checks expiry, connection
@@ -155,10 +156,40 @@ default, `settings.signup:open`). With sign-up closed, the public `/waitlist`
 form records a request in `beta_waitlist` and the operator approves users in
 Settings > People. A removed person (`app_users.active = false`) is never
 re-created by open sign-up. New users begin without workspaces and create their own.
-There is no organization, team membership or shared workspace layer.
 
-`requireWorkspaceAccess()` checks the signed-in email against workspace ownership
-at mutation entry points. `getWorkspaces()` and `getWorkspaceById()` filter by the
+### Sharing a workspace
+
+`workspace_members` lists who a workspace is shared with, by email: a `level`
+(`view` or `edit`) and `pages`, the hrefs they can open (null means every page,
+including ones added later; `/research` covers all research tools). The owner is
+never listed. The email needs no account: an invite is enough to create one at
+sign-in, even while sign-up is closed. While it is closed, only the
+installation owner can invite someone new, and nobody can bring back a removed
+person this way.
+
+The rules live in `src/lib/access.ts` (plain functions, used on the server and
+to hide buttons). On the server:
+
+- `requireWorkspaceAccess()` is the owner alone. It is the default for anything
+  new: settings, connections, people, imports.
+- `requirePageAccess(workspaceId, page, "view" | "edit")` also lets in people
+  the page is shared with. Use the returned workspace's `ownerEmail` to reach
+  connections and the DataForSEO balance, never the visitor's own email.
+- A page's loader starts with `getPageWorkspace("/its-href")`, which is null
+  when the page isn't shared. `getActiveWorkspace()` is for Settings and is
+  null in a shared workspace.
+- `buildOverview()` leaves out the numbers of pages that aren't shared.
+- `publicWorkspace()` strips secrets and connection details before a shared
+  workspace reaches the browser.
+
+In the browser, `<EditOnly>`, `<OwnerOnly>` and `useCanEdit()`
+(`src/components/app/Access.tsx`) hide what wouldn't work, and `Link` drops
+links to pages that aren't shared. **Preview** sets a cookie that narrows the
+owner's own access; it can only take away, so it isn't signed, and saves are
+refused while it is on. `pnpm test:access` tries every save as each kind of person.
+
+
+Every mutation entry point calls one of the two checks above. `getWorkspaces()` and `getWorkspaceById()` filter by the
 same owner. The active cookie and submitted ids never grant access. Platform
 administration does not let the operator browse another user's workspaces.
 Server-only sync code processes saved connections using each workspace's owner.

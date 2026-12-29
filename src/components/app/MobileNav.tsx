@@ -3,16 +3,14 @@ import * as React from "react"
 import { RiMenuLine, RiCloseLine } from "@remixicon/react"
 import { Sidebar } from "./Sidebar"
 import { cx, focusRing } from "@/lib/utils"
-import type { Workspace } from "@/db/schema"
+import type { SwitcherProps } from "./WorkspaceSwitcher"
 import type { NavGroup } from "@/app/siteConfig"
 
 export function MobileNav({
-  workspaces,
-  active,
+  switcher,
   groups,
 }: {
-  workspaces: Workspace[]
-  active: Workspace
+  switcher: SwitcherProps
   groups: NavGroup[]
 }) {
   const [open, setOpen] = React.useState(false)
@@ -57,7 +55,7 @@ export function MobileNav({
               </button>
             </div>
             <div className="min-h-0 flex-1">
-              <Sidebar workspaces={workspaces} active={active} groups={groups} />
+              <Sidebar switcher={switcher} groups={groups} />
             </div>
           </div>
         </div>

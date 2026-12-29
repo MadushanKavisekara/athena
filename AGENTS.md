@@ -36,6 +36,14 @@ bodies from the browser bundle, but a loader or component runs in both places.
 Each handler checks sign-in itself (`requireUser()` and friends), because
 server functions are public endpoints.
 
+**A workspace can be shared, so check access per page.** A page's loader starts
+with `getPageWorkspace("/its-href")` and a save tied to a page calls
+`requirePageAccess(workspaceId, "/its-href", "edit")`. Everything else
+(settings, connections, people) uses `requireWorkspaceAccess()`, which is the
+owner alone. Reach connections and paid accounts through
+`workspace.ownerEmail`, never the visitor's email, and wrap edit buttons in
+`<EditOnly>`. Add each new save to `scripts/test-access.ts`.
+
 **Only plain data crosses the server/client boundary.** Loaders return
 serialisable values (Maps and Dates are fine), never functions or JSX. Charts
 take a `format` name (`"compact"`, `"percent"`, …), not a formatter function.

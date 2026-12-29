@@ -1,3 +1,4 @@
+import { EditOnly } from "@/components/app/Access"
 import { useMemo, useState, useTransition } from "react"
 import Link from "@/lib/router/link"
 import { Checkbox } from "@/components/Checkbox"
@@ -54,8 +55,8 @@ export function AiVisibilityReport({ workspaceId, run, meta, refresh }: ReportPr
 
   return <div className="space-y-3">
     <ReportTitle title={input.target} meta={meta}>
-      <SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName}
-        view={{ search, sort: table.sort, direction: table.direction, pageUrl: "", filters: { show } }} />
+      <EditOnly><SaveViewButton workspaceId={workspaceId} id={run.id} savedName={run.savedName}
+        view={{ search, sort: table.sort, direction: table.direction, pageUrl: "", filters: { show } }} /></EditOnly>
       <ExportButton filename={`ai-visibility-${input.target.replace(/[^a-z0-9]+/gi, "-")}.csv`} context={[`AI answers mentioning ${input.target}`, meta]}
         headers={["Question", "Where", "AI search volume", "Your site a source", "Other sources", "Last seen", "Answer"]}
         rows={() => table.sorted.map((r) => [r.label, platformName(r.platform), r.volume, r.cited ? "Yes" : "No", (r.sourceDomains ?? []).join(" "), r.observedAt, r.description])} />
@@ -109,10 +110,10 @@ export function AiVisibilityReport({ workspaceId, run, meta, refresh }: ReportPr
           <caption className="sr-only">Questions whose AI answers mention {input.target}</caption>
           <TableHead>
             <TableRow>
-              <TableHeaderCell className="w-9 pr-0">
+              <EditOnly><TableHeaderCell className="w-9 pr-0">
                 <Checkbox className={tick} aria-label="Select all questions on this page" checked={allShown}
                   onCheckedChange={(on) => table.shown.forEach((row) => toggle(row.label, on === true))} />
-              </TableHeaderCell>
+              </TableHeaderCell></EditOnly>
               <SortHeader table={table} column="label" label="Question and answer" first="asc" className="w-[46%] min-w-72" />
               <SortHeader table={table} column="platform" label="Where" first="asc" />
               <SortHeader table={table} column="volume" label="AI volume" className="text-right" />
@@ -123,7 +124,7 @@ export function AiVisibilityReport({ workspaceId, run, meta, refresh }: ReportPr
           </TableHead>
           <TableBody>
             {table.shown.map((row) => <TableRow key={`${row.platform}|${row.label}`}>
-              <TableCell className="w-9 pr-0 align-top"><Checkbox className={tick} aria-label={`Select ${row.label}`} checked={selected.has(row.label)} onCheckedChange={(on) => toggle(row.label, on === true)} /></TableCell>
+              <EditOnly><TableCell className="w-9 pr-0 align-top"><Checkbox className={tick} aria-label={`Select ${row.label}`} checked={selected.has(row.label)} onCheckedChange={(on) => toggle(row.label, on === true)} /></TableCell></EditOnly>
               <TableCell className="max-w-0 min-w-72 align-top">
                 <p className="text-(--fg)">{row.label}</p>
                 {row.description && <p className="mt-0.5 line-clamp-2 text-xs text-(--muted-2)" title={row.description}>{row.description}</p>}
@@ -148,8 +149,8 @@ export function AiVisibilityReport({ workspaceId, run, meta, refresh }: ReportPr
       <Pager table={table} total={rows.length}>
         {chosen.length > 0 ? <>
           <span className="tabular-nums text-(--fg-2)">{chosen.length} selected</span>
-          <button type="button" disabled={pending} onClick={() => send("tracker")} className={cx(quietButton, "text-(--accent) hover:text-(--accent)")}>Track in citation tracker</button>
-          <button type="button" disabled={pending} onClick={() => send("board")} className={quietButton}>Add to content board</button>
+          <EditOnly pages={["/research", "/ai-search"]}><button type="button" disabled={pending} onClick={() => send("tracker")} className={cx(quietButton, "text-(--accent) hover:text-(--accent)")}>Track in citation tracker</button></EditOnly>
+          <EditOnly pages={["/research", "/content"]}><button type="button" disabled={pending} onClick={() => send("board")} className={quietButton}>Add to content board</button></EditOnly>
           <button type="button" onClick={() => setSelected(new Set())} className={quietButton}>Clear</button>
         </> : status ? <StatusMessage state={status} className="text-xs" /> : <span>
           Tick questions to follow them in the <Link href="/ai-search" className="text-(--accent) hover:underline">citation tracker</Link> or plan content for them.
