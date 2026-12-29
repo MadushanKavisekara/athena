@@ -1,5 +1,10 @@
+import { createHmac } from "node:crypto"
+import { BUILD } from "@/lib/build"
+import { requestState } from "@/server/context"
 import { SESSION_COOKIE, readSession } from "@/lib/auth/session"
-import { getUser } from "@/lib/auth/users"
+import { getSignedInUser } from "@/lib/auth/users"
+import { getOwnWorkspaces } from "@/db/queries"
+import { getSharedWorkspaces } from "@/db/members"
 import { devBypassEmail } from "@/lib/auth/devBypass"
 import { isSameOrigin } from "@/lib/appOrigin"
 import { assertProductionSecurity } from "@/lib/security"
@@ -50,10 +55,27 @@ export function contentSecurityPolicy(nonce: string, https: boolean) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' https: data: blob:",
     "font-src 'self' data:",
+    "worker-src 'self'",
     `connect-src 'self'${development ? " ws: wss:" : ""}`,
     "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
     ...(https ? ["upgrade-insecure-requests"] : []),
   ].join("; ")
+}
+
+/** Pages that depend on where someone is in signing in or setting up. */
+const NOT_COPIED = /^\/(api|oauth|welcome)(\/|$)/
+
+/**
+ * Lets the browser keep a copy of a page or its data, to show at once next
+ * time (src/lib/pageCopies.ts). The mark names this build of the app and,
+ * unreadably, the person, so a copy is never used across either.
+ */
+function markCopy(response: Response, request: Request, email: string, serverFn: boolean) {
+  if (request.method !== "GET" || response.status !== 200 || requestState()?.copyable === false) return response
+  if (!serverFn && NOT_COPIED.test(new URL(request.url).pathname)) return response
+  const person = createHmac("sha256", process.env.SESSION_SECRET ?? "").update(`copy\0${email.toLowerCase()}`).digest("hex").slice(0, 16)
+  try { response.headers.set("X-Athena-Copy", `${BUILD}.${person}`) } catch {}
+  return response
 }
 
 /** A fresh value for the page's script nonce. */
@@ -70,6 +92,17 @@ function cookieValue(request: Request, name: string) {
     }
   }
   return undefined
+}
+
+/**
+ * Asks who this is and which workspaces they have in one go. Nearly every
+ * request needs all three, and one after another each would be its own trip
+ * to the database. Nothing uses the workspaces before the person is let in:
+ * the loaders and saves that read them call requireUser() first.
+ */
+function lookUp(email: string) {
+  for (const early of [getOwnWorkspaces(email), getSharedWorkspaces(email)]) early.catch(() => {})
+  return getSignedInUser(email)
 }
 
 type GuardOptions = {
@@ -142,22 +175,35 @@ export async function guardRequest(request: Request, { serverFn, nonce, next }: 
   const devEmail = devBypassEmail(request.headers.get("host"))
   const session = readSession(cookieValue(request, SESSION_COOKIE))
   const email = devEmail ?? session?.email
-  const user = email ? await getUser(email) : null
+  const mutation = request.method === "POST"
 
-  if (serverFn && !user) return finish(await next())
+  // A server function checks sign-in in its own handler, with the same
+  // lookup, so it starts right away instead of waiting for the answer here.
+  if (serverFn) {
+    if (!email) return finish(await next())
+    if (mutation && !isSameOrigin(request)) {
+      return finish(Response.json({ error: "Use this installation's address." }, { status: 403 }))
+    }
+    lookUp(email).catch(() => {})
+    try {
+      await consumeRequestLimit(mutation ? "actions" : "reads", email.toLowerCase(), mutation ? REQUEST_LIMITS.actions : REQUEST_LIMITS.reads)
+    } catch (error) { return finish(requestLimitResponse(error)) }
+    return finish(markCopy(await next(), request, email, serverFn))
+  }
+
+  const user = email ? await lookUp(email) : null
 
   if (user) {
     if (OWNER_PAGES.some((path) => pathname === path || pathname.startsWith(`${path}/`)) && user.role !== "owner") {
       return finish(Response.json({ error: "Only the installation owner can open this page." }, { status: 403 }))
     }
-    const mutation = request.method === "POST"
     if (mutation && !isSameOrigin(request)) {
       return finish(Response.json({ error: "Use this installation's address." }, { status: 403 }))
     }
     try {
       await consumeRequestLimit(mutation ? "actions" : "reads", user.email, mutation ? REQUEST_LIMITS.actions : REQUEST_LIMITS.reads)
     } catch (error) { return finish(requestLimitResponse(error)) }
-    return finish(await next())
+    return finish(markCopy(await next(), request, user.email, serverFn))
   }
 
   if (pathname.startsWith("/api/")) {

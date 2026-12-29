@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "@/components/Table"
 import { cx } from "@/lib/utils"
+import { useGrowingList } from "@/lib/useGrowingList"
 import { formatters } from "@/lib/format"
 import type { SourceId } from "@/lib/constants"
 
@@ -28,6 +29,7 @@ export type KeywordRow = {
 }
 
 export function KeywordTable({ rows }: { rows: KeywordRow[] }) {
+  const { rows: drawn, more, left } = useGrowingList(rows)
   return (
     <TableRoot>
       <Table>
@@ -55,7 +57,7 @@ export function KeywordTable({ rows }: { rows: KeywordRow[] }) {
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map((r) => (
+          {drawn.map((r) => (
             <TableRow key={r.id}>
               <TableCell className="max-w-0">
                 <span
@@ -106,6 +108,7 @@ export function KeywordTable({ rows }: { rows: KeywordRow[] }) {
           ))}
         </TableBody>
       </Table>
+      {left && <div ref={more} className="h-24" aria-hidden />}
     </TableRoot>
   )
 }

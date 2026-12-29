@@ -1,6 +1,5 @@
 
 import * as React from "react"
-import { useRouter } from "@/lib/router/navigation"
 import {
   RiCheckLine,
   RiAddLine,
@@ -13,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/DropdownMenu"
-import { setActiveWorkspace } from "@/actions/workspace"
+import { switchWorkspace } from "@/lib/switchWorkspace"
 import { NewWorkspaceDialog } from "./NewWorkspaceDialog"
 import { UpDownIcon } from "./NavIcons"
 import { cx, focusRing } from "@/lib/utils"
@@ -31,15 +30,13 @@ export type SwitcherProps = {
 }
 
 export function WorkspaceSwitcher({ workspaces, active, shared = [], sharedBy = null }: SwitcherProps) {
-  const router = useRouter()
   const [pending, startTransition] = React.useTransition()
   const [creating, setCreating] = React.useState(false)
 
   function select(slug: string) {
     if (slug === active.slug) return
     startTransition(async () => {
-      await setActiveWorkspace(slug)
-      router.refresh()
+      await switchWorkspace(slug)
     })
   }
 

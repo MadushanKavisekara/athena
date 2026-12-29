@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { and, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm"
 import { db } from "."
 import { runBatch } from "./bulk"
 import { seoDataConnections, seoResearchRuns } from "./schema"
@@ -10,7 +10,7 @@ import { DEFAULT_AI_PRICES, type ConnectionSummary, type ResearchInput, type Res
 export type ResearchScope = { workspaceId: string; ownerEmail: string }
 const owns = (scope: ResearchScope) => and(eq(seoDataConnections.workspaceId, scope.workspaceId), eq(seoDataConnections.ownerEmail, scope.ownerEmail))
 const dayStart = () => new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
-const budgetRows = (connectionId: string) => and(
+const budgetRows = (connectionId: string | SQL) => and(
   eq(seoResearchRuns.connectionId, connectionId), ne(seoResearchRuns.status, "quoted"),
   or(gte(seoResearchRuns.startedAt, dayStart()), eq(seoResearchRuns.status, "running"), eq(seoResearchRuns.status, "unknown")),
 )
@@ -22,8 +22,11 @@ export async function getSeoConnection(scope: ResearchScope) {
 }
 
 export async function getSeoSummary(scope: ResearchScope): Promise<ConnectionSummary> {
-  const row = await getSeoConnection(scope)
-  const [usage] = row ? await db.select({ amount: charged }).from(seoResearchRuns).where(budgetRows(row.id)) : []
+  const connection = db.select({ id: seoDataConnections.id }).from(seoDataConnections).where(owns(scope))
+  const [row, [usage]] = await Promise.all([
+    getSeoConnection(scope),
+    db.select({ amount: charged }).from(seoResearchRuns).where(budgetRows(sql`(${connection})`)),
+  ])
   return {
     connected: Boolean(row?.encryptedCredentials), login: row?.login ?? null, balance: row?.balance ?? null,
     dailyLimitMicros: row?.dailyLimitMicros ?? 1_000_000, usedMicros: usage?.amount ?? 0,

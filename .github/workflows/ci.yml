@@ -35,7 +35,7 @@ jobs:
       - name: Tests
         run: |
           for suite in provenance outcomes manual-entry automation dataforseo content-board table-import \
-            profile-photos accounts access agents sidebar security performance posthog visitors ai-search gsc-export bing-ai semrush audit; do
+            profile-photos accounts access agents sidebar page-copies security performance posthog visitors ai-search gsc-export bing-ai semrush audit; do
             echo "::group::test:$suite"
             pnpm test:$suite
             echo "::endgroup::"

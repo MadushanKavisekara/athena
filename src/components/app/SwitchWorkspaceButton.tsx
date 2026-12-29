@@ -1,11 +1,9 @@
 
 import * as React from "react"
-import { useRouter } from "@/lib/router/navigation"
 import { Button } from "@/components/Button"
-import { setActiveWorkspace } from "@/actions/workspace"
+import { switchWorkspace } from "@/lib/switchWorkspace"
 
 export function SwitchWorkspaceButton({ slug }: { slug: string }) {
-  const router = useRouter()
   const [pending, start] = React.useTransition()
 
   return (
@@ -15,8 +13,7 @@ export function SwitchWorkspaceButton({ slug }: { slug: string }) {
       isLoading={pending}
       onClick={() =>
         start(async () => {
-          await setActiveWorkspace(slug)
-          router.refresh()
+          await switchWorkspace(slug)
         })
       }
     >

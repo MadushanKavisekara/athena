@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/DropdownMenu"
 import { markNotificationsRead } from "@/actions/notifications"
-import { setActiveWorkspace } from "@/actions/workspace"
+import { switchWorkspace } from "@/lib/switchWorkspace"
 import { relativeTime } from "@/lib/format"
 import { cx, focusRing } from "@/lib/utils"
 
@@ -69,7 +69,7 @@ export function NotificationBell({
   async function openNotice(notice: BellNotice) {
     if (!notice.href?.startsWith("/")) return
     if (notice.workspaceSlug && notice.workspaceId !== activeWorkspaceId) {
-      await setActiveWorkspace(notice.workspaceSlug).catch(() => {})
+      await switchWorkspace(notice.workspaceSlug).catch(() => {})
     }
     router.push(notice.href)
     router.refresh()

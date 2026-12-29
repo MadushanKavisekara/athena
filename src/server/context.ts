@@ -26,6 +26,8 @@ export type RequestState = {
   changed: boolean
   /** Per-request memo, the stand-in for React's cache() on the server. */
   memo: Map<unknown, Promise<unknown>>
+  /** The browser may keep a copy of this answer. Set to false for one that went wrong. */
+  copyable?: boolean
   nonce: string
 }
 
@@ -51,5 +53,19 @@ export function perRequest<T>(fn: () => Promise<T>): () => Promise<T> {
       hit.catch(() => state.memo.delete(fn))
     }
     return hit
+  }
+}
+
+/** Like perRequest(), for a lookup by one text value: once per value. */
+export function perRequestBy<T>(fn: (key: string) => Promise<T>): (key: string) => Promise<T> {
+  const lookups = new WeakMap<RequestState, Map<string, () => Promise<T>>>()
+  return (key) => {
+    const state = requestState()
+    if (!state) return fn(key)
+    let byKey = lookups.get(state)
+    if (!byKey) lookups.set(state, byKey = new Map())
+    let lookup = byKey.get(key)
+    if (!lookup) byKey.set(key, lookup = perRequest(() => fn(key)))
+    return lookup()
   }
 }

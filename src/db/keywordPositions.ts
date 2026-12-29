@@ -2,6 +2,7 @@ import { and, eq, gte, lte, ne } from "drizzle-orm"
 import { db, slices, inList } from "./index"
 import { bulkInsert, runBatch } from "./bulk"
 import { keywordRankings, keywords } from "./schema"
+import { after } from "@/server/request"
 import { earliestGscDate, toISO } from "@/lib/dates"
 import { searchRequest, siteSearchConsole } from "@/lib/searchDetail"
 
@@ -180,4 +181,13 @@ export async function fillRankingsFromSearchConsole(
     )),
     ...bulkInsert(keywordRankings, rows, { target: [keywordRankings.keywordId, keywordRankings.date], nothing: true }),
   ])
+}
+
+/**
+ * The same for keywords just added or renamed, after the save has answered:
+ * Google can take seconds, and the keyword itself is already saved. If it
+ * fails, the morning update fills the positions in.
+ */
+export function fillRankingsLater(workspaceId: string, keywordIds: string[]) {
+  if (keywordIds.length) after(() => fillRankingsFromSearchConsole(workspaceId, { keywordIds }))
 }

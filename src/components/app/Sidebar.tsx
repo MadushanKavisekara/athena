@@ -7,6 +7,7 @@ import { GearIcon } from "./NavIcons"
 import { NAV_ICONS } from "./navIconMap"
 import { sidebarFooter, type NavGroup } from "@/app/siteConfig"
 import { WorkspaceSwitcher, type SwitcherProps } from "./WorkspaceSwitcher"
+import { onSaved } from "@/lib/rpc/client"
 import { cx, focusRing } from "@/lib/utils"
 
 export function Sidebar({
@@ -25,7 +26,7 @@ export function Sidebar({
   const current = clicked?.from === pathname ? clicked.href : pathname
   const isActive = (href: string) =>
     href === "/" ? current === "/" : current.startsWith(href)
-  useWarmPages(groups)
+  useWarmPages(groups, switcher.active.slug)
 
   const onNavigate = (href: string) => (event: React.MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -106,37 +107,69 @@ export function Sidebar({
   )
 }
 
+/** The slower pages are loaded ahead at most this often for each website. */
+const AHEAD_EVERY = 60 * 60 * 1000
+
+/** Whether the slower pages are due, noting that they are now being loaded. */
+function claimSlowPages(website: string) {
+  try {
+    const key = `loaded-ahead:${website}`
+    if (Date.now() - Number(window.localStorage.getItem(key)) < AHEAD_EVERY) return false
+    window.localStorage.setItem(key, String(Date.now()))
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
- * After the first page has settled, load the main pages' data in the
- * background, one at a time, so the first click on each is instant too. The
- * research explorers are left out (heavier, and rarely opened in a row), and
- * so are the Website pages: each asks PostHog, which allows few questions at once.
+ * After the first page has settled, load the other pages' data in the
+ * background, so the first click on each is instant too. The main pages go a
+ * few at a time. The research explorers and the Website pages (which ask
+ * PostHog, and it allows few questions at once) follow one by one, and only
+ * once an hour: after that their copies answer (src/lib/pageCopies.ts).
  * Pages still fresh in the router's cache are skipped by the router itself.
+ * A save makes every page out of date, so the main ones load again after it.
  */
-function useWarmPages(groups: NavGroup[]) {
+function useWarmPages(groups: NavGroup[], website: string) {
   const router = useTanstackRouter()
   useEffect(() => {
     let cancelled = false
-    const hrefs = groups
-      .filter((group) => group.id !== "website")
-      .flatMap((group) => group.items.map((item) => item.href))
-      .filter((href) => !href.startsWith("/research"))
+    const isSlow = (group: NavGroup, href: string) => group.id === "website" || href.startsWith("/research")
+    const pick = (slow: boolean) => groups.flatMap((group) =>
+      group.items.map((item) => item.href).filter((href) => isSlow(group, href) === slow))
+
+    async function load(hrefs: string[], atOnce: number) {
+      const queue = [...hrefs]
+      await Promise.all(Array.from({ length: atOnce }, async () => {
+        for (let href = queue.shift(); href && !cancelled; href = queue.shift()) {
+          // A ready-made href stands in for a typed `to`, as in our Link.
+          await router.preloadRoute({ href } as Parameters<typeof router.preloadRoute>[0]).catch(() => {})
+        }
+      }))
+    }
+
     const hasIdle = typeof window.requestIdleCallback === "function"
     const idle = (fn: () => void) =>
-      hasIdle ? window.requestIdleCallback(fn, { timeout: 3000 }) : globalThis.setTimeout(fn, 1500)
+      hasIdle ? window.requestIdleCallback(fn, { timeout: 1500 }) : globalThis.setTimeout(fn, 500)
     const handle = idle(async () => {
-      for (const href of hrefs) {
-        if (cancelled) return
-        // A ready-made href stands in for a typed `to`, as in our Link.
-        await router.preloadRoute({ href } as Parameters<typeof router.preloadRoute>[0]).catch(() => {})
-      }
+      await load([...pick(false), sidebarFooter.href], 3)
+      if (!cancelled && claimSlowPages(website)) await load(pick(true), 1)
+    })
+
+    let again: ReturnType<typeof setTimeout> | undefined
+    const stop = onSaved(() => {
+      clearTimeout(again)
+      again = setTimeout(() => void load(pick(false), 2), 8000)
     })
     return () => {
       cancelled = true
+      stop()
+      clearTimeout(again)
       if (hasIdle) window.cancelIdleCallback(handle as number)
       else globalThis.clearTimeout(handle as number)
     }
-    // Once per sidebar: the list of pages rarely changes.
+    // Once per website: the list of pages rarely changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [website])
 }

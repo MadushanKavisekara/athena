@@ -107,6 +107,18 @@ export function PerformanceFilters({
     }
     navigate(sp)
   }
+  // Opening the Period menu loads each choice ahead, so picking one shows it
+  // at once. Only where the figures are Athena's own: a Google view would ask
+  // Google for every one of them.
+  const loadPeriodsAhead = () => {
+    if (filters.engine === "google" || extraCount || value("country")) return
+    for (const range of Object.keys(RANGE_PRESETS)) {
+      if (range === filters.preset) continue
+      const sp = new URLSearchParams(params.toString())
+      sp.set("range", range)
+      router.prefetch(`${pathname}?${sp}`)
+    }
+  }
   const options = (values: Record<string, string>) =>
     Object.entries(values).map(([value, label]) => ({ value, label }))
   const extraCount =
@@ -142,6 +154,7 @@ export function PerformanceFilters({
               { value: "custom", label: "Custom dates" },
             ]}
             onChange={(value) => quick("range", value)}
+            onOpen={loadPeriodsAhead}
           />
           <PerformanceMenu
             className="hidden sm:inline-flex"

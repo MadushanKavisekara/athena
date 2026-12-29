@@ -9,6 +9,21 @@ export async function requireUser() {
   return user
 }
 
+/**
+ * A workspace by id for someone whose sign-in is already checked. Their own
+ * come from the list this request has anyway, which saves a database trip.
+ */
+async function workspaceById(id: string, email: string) {
+  const { getOwnWorkspaces } = await import("@/db/queries")
+  const own = (await getOwnWorkspaces(email)).find((workspace) => workspace.id === id)
+  if (own) return own
+  const { db } = await import("@/db")
+  const { workspaces } = await import("@/db/schema")
+  const { eq } = await import("drizzle-orm")
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, id))
+  return workspace
+}
+
 /** Settings, connections and people are for the person, never an agent acting for them. */
 function refuseAgents() {
   if (requestState()?.agent) throw new Error("AI agents can't do this.")
@@ -32,13 +47,8 @@ export class EditError extends Error {}
 export async function requireWorkspaceAccess(workspaceId: string) {
   refuseAgents()
   const user = await requireUser()
-  const { db } = await import("@/db")
-  const { workspaces } = await import("@/db/schema")
-  const { and, eq } = await import("drizzle-orm")
-  const [workspace] = await db.select().from(workspaces).where(and(
-    eq(workspaces.id, workspaceId), eq(workspaces.ownerEmail, user.email),
-  ))
-  if (!workspace) throw new Error("Workspace not found.")
+  const workspace = await workspaceById(workspaceId, user.email)
+  if (!workspace || workspace.ownerEmail !== user.email) throw new Error("Workspace not found.")
   return workspace
 }
 
@@ -50,12 +60,9 @@ export async function requireWorkspaceAccess(workspaceId: string) {
  */
 export async function requirePageAccess(workspaceId: string, page: string | string[], level: AccessLevel = "view") {
   const user = await requireUser()
-  const { db } = await import("@/db")
-  const { workspaces } = await import("@/db/schema")
-  const { eq } = await import("drizzle-orm")
   const { getMember } = await import("@/db/members")
   const { readPreview } = await import("./preview")
-  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
+  const workspace = await workspaceById(workspaceId, user.email)
   const agent = requestState()?.agent
   if (!workspace || (agent?.workspaceIds && !agent.workspaceIds.includes(workspaceId))) throw new Error("Workspace not found.")
   if (agent && level === "edit" && agent.level !== "edit") throw new EditError("This agent can look at the website but not change it.")

@@ -1,6 +1,7 @@
 import { createMiddleware, createStart } from "@tanstack/react-start"
 import { env, waitUntil } from "cloudflare:workers"
 import { requestStorage, type RequestState } from "@/server/context"
+import { fetchPageData } from "@/lib/pageCopies"
 import { createNonce, guardRequest, isAgentPath } from "@/server/gate"
 
 /**
@@ -57,4 +58,6 @@ const gate = createMiddleware().server(async ({ request, handlerType, next }) =>
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [gate],
+  // In the browser, a page's data comes from its copy first.
+  serverFns: { fetch: fetchPageData },
 }))

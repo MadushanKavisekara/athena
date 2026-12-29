@@ -1,3 +1,5 @@
+import { useEffect } from "react"
+import { startPageCopies } from "@/lib/pageCopies"
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router"
 import { createServerFn } from "@tanstack/react-start"
 import { AppFrame } from "@/components/app/AppFrame"
@@ -54,6 +56,7 @@ export const Route = createFileRoute("/_main")({
 
 function MainLayout() {
   const data = Route.useLoaderData()
+  useEffect(() => startPageCopies(), [])
   return (
     <AppFrame {...data}>
       <Outlet />
