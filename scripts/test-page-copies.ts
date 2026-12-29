@@ -28,7 +28,7 @@ async function check(label: string, run: () => unknown | Promise<unknown>) {
 /* A browser's Cache Storage and events, enough to run the worker       */
 /* ------------------------------------------------------------------ */
 
-type Reply = { status?: number; mark?: string; body?: string; redirected?: boolean }
+type Reply = { status?: number; mark?: string; body?: string; redirected?: boolean; type?: string }
 
 function browser() {
   const stores = new Map<string, Map<string, Response>>()
@@ -39,7 +39,6 @@ function browser() {
     return {
       match: async (key: string) => entries.get(address(key))?.clone(),
       put: async (key: string, value: Response) => { entries.set(address(key), value) },
-      add: async (key: string) => { entries.set(address(key), new Response("file")) },
       keys: async () => [...entries.keys()],
       delete: async (key: string) => entries.delete(address(key)),
     }
@@ -51,14 +50,19 @@ function browser() {
     match: async (key: string, { cacheName }: { cacheName: string }) => stores.get(cacheName)?.get(address(key))?.clone(),
   }
   const listeners = new Map<string, (event: unknown) => void>()
-  let answer: Reply | Error = {}
+  let page: Reply | Error = {}
+  let file: Reply = { type: "text/javascript", body: "file" }
   const asked: string[] = []
-  const fetch = async (request: { url: string }) => {
-    asked.push(request.url)
-    if (answer instanceof Error) throw answer
+  const fetch = async (request: string | { url: string }) => {
+    const url = address(request as Request)
+    asked.push(url)
+    if (page instanceof Error) throw page
+    const answer = url.includes("/assets/") ? file : page
     const response = new Response(answer.body ?? "<html>/assets/app-1.js</html>", {
-      status: answer.status ?? 200, headers: answer.mark ? { "X-Athena-Copy": answer.mark } : {},
+      status: answer.status ?? 200,
+      headers: { "content-type": answer.type ?? "text/html", ...(answer.mark ? { "X-Athena-Copy": answer.mark } : {}) },
     })
+    Object.defineProperty(response, "type", { value: "basic" })
     if (answer.redirected) Object.defineProperty(response, "redirected", { value: true })
     return response
   }
@@ -70,7 +74,9 @@ function browser() {
 
   return {
     stores, asked,
-    server(reply: Reply | Error) { answer = reply },
+    server(reply: Reply | Error) { page = reply },
+    files(reply: Reply) { file = reply },
+    keptFiles: () => [...(stores.get("athena-assets-v2")?.keys() ?? [])],
     pages: () => [...(stores.get("athena-pages-v1")?.keys() ?? [])],
     /** Opens an address. Returns what the browser got, or null when the worker left it alone. */
     async visit(path: string, init: { method?: string; mode?: string } = {}) {
@@ -195,6 +201,23 @@ async function main() {
       assert.deepEqual(b.pages(), [], path)
       assert.ok(b.asked.at(-1)!.endsWith(path))
     }
+  })
+  await check("a missing built file is never kept, nor a page that needs it", async () => {
+    for (const reply of [{ redirected: true, type: "text/html" }, { type: "text/html" }, { status: 404, type: "text/plain" }]) {
+      const b = browser()
+      b.server({ mark: "v1.me" })
+      b.files(reply)
+      await b.visit("/")
+      await b.visit("/assets/app-1.js", { mode: "no-cors" })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      assert.deepEqual([b.pages(), b.keptFiles()], [[], []], JSON.stringify(reply))
+      b.files({ type: "text/javascript", body: "file" })
+      assert.equal((await b.visit("/assets/app-1.js", { mode: "no-cors" })).text, "file")
+      await b.visit("/")
+      assert.equal(b.pages().length, 1)
+    }
+    assert.equal((await ask("/assets/gone-1.js")).status, 404)
+    assert.equal((await ask("/assets/gone-1.js", { email: "one@example.com" })).status, 404)
   })
   await check("shared links, agents and page data pass the worker by", async () => {
     const b = browser()

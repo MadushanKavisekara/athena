@@ -9,7 +9,7 @@
  */
 const DATA = "athena-data-v1"
 const PAGES = "athena-pages-v1"
-const ASSETS = "athena-assets-v1"
+const ASSETS = "athena-assets-v2"
 const MARK = "X-Athena-Copy"
 const STORED = "X-Athena-Stored"
 const MAX_AGE = 3 * 24 * 60 * 60 * 1000
@@ -72,12 +72,29 @@ async function reset() {
   await Promise.all([caches.delete(DATA), caches.delete(PAGES)]).catch(() => {})
 }
 
+/**
+ * Whether an answer is the built file itself. While a new version is being
+ * published, a file can be missing for a moment and answered with a page.
+ */
+const isFile = (response) => response.ok && !response.redirected && !response.headers.get("content-type")?.includes("text/html")
+
+/** Keeps the built files a page names. Fails when one of them isn't there. */
+async function keepFiles(assets, html) {
+  const files = [...new Set(html.match(/\/assets\/[\w.-]+\.(?:js|css)/g) ?? [])]
+  await Promise.all(files.map(async (file) => {
+    if (await assets.match(file)) return
+    const response = await fetch(file)
+    if (!isFile(response)) throw new Error("A built file is missing.")
+    await assets.put(file, response)
+  }))
+}
+
 /** Built files never change under the same name. */
 async function asset(request) {
   const kept = await caches.match(request.url, { cacheName: ASSETS }).catch(() => undefined)
   if (kept) return kept
   const response = await fetch(request)
-  if (response.ok && response.type === "basic") {
+  if (isFile(response) && response.type === "basic") {
     const copy = response.clone()
     caches.open(ASSETS).then((cache) => cache.put(request.url, copy)).catch(() => {})
   }
@@ -104,8 +121,7 @@ async function page(event, url) {
 async function keep(url, response) {
   const html = await response.text()
   const assets = await caches.open(ASSETS)
-  const files = [...new Set(html.match(/\/assets\/[\w.-]+\.(?:js|css)/g) ?? [])]
-  await Promise.all(files.map(async (file) => { if (!(await assets.match(file))) await assets.add(file) }))
+  await keepFiles(assets, html)
   const headers = new Headers(response.headers)
   headers.set(STORED, String(Date.now()))
   const pages = await caches.open(PAGES)
