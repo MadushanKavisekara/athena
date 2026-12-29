@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, OPERATOR_NAME } from "../consts"
 ---
 <Legal
   title="Privacy policy"
-  updated="12 December 2026"
+  updated="29 December 2026"
   description="What Athena collects, how Google user data is used, and how to have your data removed."
 >
   <p slot="intro">
@@ -71,10 +71,15 @@ import { CONTACT_EMAIL, OPERATOR_NAME } from "../consts"
 
   <LegalSection title="Who we share data with">
     <p>
-      Only the service providers that run Athena: Cloudflare, which hosts the app and its database.
-      They process data on our behalf and may not use it for anything else. We do not share data with anyone else unless
-      the law requires it.
+      <strong>The service providers that run Athena:</strong> Cloudflare, which hosts the app and its database.
+      They process data on our behalf and may not use it for anything else.
     </p>
+    <p>
+      <strong>AI agents, if you connect one.</strong> When you approve an AI app such as Claude or ChatGPT, Athena sends
+      it the reports it asks for, including Google data, for the websites you chose. That app's own privacy policy then
+      applies. You can disconnect it at any time in Settings.
+    </p>
+    <p>We do not share data with anyone else unless the law requires it.</p>
   </LegalSection>
 
   <LegalSection title="How we protect it">
