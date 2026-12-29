@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "@/lib/router/link"
 import { Sidebar } from "@/components/app/Sidebar"
 import { MobileNav } from "@/components/app/MobileNav"
@@ -12,6 +12,7 @@ import { AccessProvider } from "@/components/app/Access"
 import { AccessGate } from "@/components/app/AccessGate"
 import { Avatar } from "@/components/app/Avatar"
 import { PreviewBar } from "@/components/app/PreviewBar"
+import { SidePanelSlot } from "@/components/app/SidePanel"
 import type { SharedChoice } from "@/components/app/WorkspaceSwitcher"
 
 export type AppFrameProps = {
@@ -38,6 +39,7 @@ export function AppFrame({
   workspace, all, hidden, groups, notices, user, children,
   access = OWNER_ACCESS, shared = [], sharedBy = null, preview = null,
 }: AppFrameProps) {
+  const [sideSlot, setSideSlot] = useState<HTMLElement | null>(null)
   const switcher = { workspaces: all, active: workspace, shared, sharedBy }
   return (
     <AccessProvider value={access}>
@@ -75,11 +77,13 @@ export function AppFrame({
         <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 lg:px-6 lg:pt-[22px] lg:pb-12">
           <AccessGate groups={groups} previewing={preview?.label ?? null}>
             <TurnedOffGate workspaceId={workspace.id} hidden={hidden}>
-              {children}
+              <SidePanelSlot value={sideSlot}>{children}</SidePanelSlot>
             </TurnedOffGate>
           </AccessGate>
         </main>
       </div>
+      {/* A page can open a sidebar of its own here (SidePanel). */}
+      <div ref={setSideSlot} className="contents" />
     </div>
     </AccessProvider>
   )

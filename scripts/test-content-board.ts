@@ -18,7 +18,8 @@ import {
 import { getContentItems, getContentStatusCounts, nextSortOrder } from "../src/db/outcomes"
 import { ensureTargetKeyword, getTargetKeywords } from "../src/db/targets"
 import { splitKeywords, targetKeywordsInputSchema } from "../src/lib/keywords"
-import { contentInputSchema, contentMoveSchema } from "../src/lib/outcomes"
+import { parseNotes, readableUrl } from "../src/lib/noteText"
+import { contentChangesSchema, contentInputSchema, contentMoveSchema } from "../src/lib/outcomes"
 
 const WS = "test_ws_content_board"
 
@@ -102,6 +103,45 @@ async function main() {
     "rejects an unknown stage when moving",
     !contentMoveSchema.safeParse({ workspaceId: WS, id: "x", status: "done", orderedIds: ["x"] }).success,
   )
+
+  // Changing one detail at a time in a blog's panel
+  check("accepts one changed detail", contentChangesSchema.safeParse({ notes: "New" }).success)
+  check("adds nothing that wasn't changed", JSON.stringify(contentChangesSchema.parse({ notes: "New" })) === '{"notes":"New"}')
+  check("an empty text clears a link or date", contentChangesSchema.safeParse({ targetUrl: "", plannedPublishDate: "" }).success)
+  check("rejects an empty title", !contentChangesSchema.safeParse({ title: " " }).success)
+  check("rejects an unsafe link", !contentChangesSchema.safeParse({ targetUrl: "javascript:alert(1)" }).success)
+  check(
+    "explains a wrong link",
+    contentChangesSchema.safeParse({ targetUrl: "https://not a link" }).error?.issues[0]?.message === "Use a complete web address",
+  )
+  check("rejects anything that isn't a blog detail", !contentChangesSchema.safeParse({ workspaceId: "other" }).success)
+  check("holds a full brief", contentChangesSchema.safeParse({ notes: "a".repeat(10_000) }).success && !contentChangesSchema.safeParse({ notes: "a".repeat(10_001) }).success)
+
+  // How notes read
+  const notes = (text: string) => JSON.stringify(parseNotes(text))
+  const list = (...hrefs: string[]) => ({ kind: "links", hrefs })
+  const text = (...parts: unknown[]) => ({ kind: "text", parts })
+  check(
+    "puts a run of links on their own lines under its label",
+    notes("Volume: 1,000 a month. Competitor pages: https://a.com/x ; https://b.com/y") ===
+      JSON.stringify([text("Volume: 1,000 a month."), { kind: "heading", text: "Competitor pages" }, list("https://a.com/x", "https://b.com/y")]),
+    notes("Volume: 1,000 a month. Competitor pages: https://a.com/x ; https://b.com/y"),
+  )
+  check(
+    "keeps a link inside its sentence",
+    notes("See https://a.com/x, then write.") === JSON.stringify([text("See ", { href: "https://a.com/x" }, ", then write.")]),
+    notes("See https://a.com/x, then write."),
+  )
+  check(
+    "joins links written one per line",
+    notes("Sources:\n- https://a.com/x\n- https://b.com/y") ===
+      JSON.stringify([{ kind: "heading", text: "Sources" }, list("https://a.com/x", "https://b.com/y")]),
+    notes("Sources:\n- https://a.com/x\n- https://b.com/y"),
+  )
+  check("keeps line breaks and paragraphs", notes("One\nTwo\n\nThree") === JSON.stringify([text("One", "\n", "Two"), text("Three")]))
+  check("keeps text after a list", notes("Pages: https://a.com/x ; https://b.com/y Mention sunset.").endsWith(JSON.stringify(text("Mention sunset.")) + "]"))
+  check("never links anything but web addresses", !notes("javascript:alert(1) data:text/html,x").includes("href"))
+  check("shows an address without its first part", readableUrl("https://www.a.com/x/") === "a.com/x")
 
   // Target list: furthest stage wins, Google data matched ignoring case
   // Search Console's answer, instead of asking Google. The last row is too old to count.

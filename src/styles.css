@@ -200,6 +200,7 @@ html.light {
   --animate-slide-left-and-fade: slideLeftAndFade 150ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-slide-right-and-fade: slideRightAndFade 150ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-dialog-overlay-show: dialogOverlayShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-side-panel-show: sidePanelShow 220ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-dialog-content-show: dialogContentShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
 
   /*
@@ -236,6 +237,10 @@ html.light {
   @keyframes dialogOverlayShow {
     from { opacity: 0; }
     to { opacity: 1; }
+  }
+  @keyframes sidePanelShow {
+    from { opacity: 0; translate: 28px 0; }
+    to { opacity: 1; translate: 0 0; }
   }
   /* Centring stays entirely with the translate utilities; this only grows. */
   @keyframes dialogContentShow {

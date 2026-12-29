@@ -13,7 +13,7 @@ import { getTargetKeywordNames, getTargetKeywords } from "@/db/targets"
 import { SEVERITY_LABEL, scoreReport } from "@/lib/audit/score"
 import { auditOverview, stateOf } from "@/lib/audit/view"
 import { EditError } from "@/lib/auth/access"
-import { AI_SOURCES, ANNOTATION_TYPES, CONTENT_STATUSES, METRIC_BY_KEY, type AnnotationType } from "@/lib/constants"
+import { AI_SOURCES, ANNOTATION_TYPES, CONTENT_STATUSES, METRIC_BY_KEY, NOTES_MAX, type AnnotationType } from "@/lib/constants"
 import { earliestGscDate, fromISO, latestCompleteDate, RANGE_PRESETS, rangeDays, toISO, type DateRange } from "@/lib/dates"
 import { describeChange, formatMetric } from "@/lib/format"
 import { comparePerformanceRows } from "@/lib/performanceData"
@@ -364,7 +364,7 @@ export function registerTools(server: McpServer) {
         ...listed(rows, input.limit),
         rows: rows.slice(0, input.limit).map((item) => ({
           title: item.title, status: item.status, type: item.kind, keyword: item.targetKeyword, page: item.targetUrl,
-          planned_for: item.plannedPublishDate, published: item.publishedAt, blocked: item.blocked ? item.blockedReason ?? true : false, notes: item.notes,
+          planned_for: item.plannedPublishDate, published: item.publishedAt, blocked: item.blocked ? item.blockedReason ?? true : false, notes: item.notes && shorten(item.notes, 2000),
         })),
       }
     },
@@ -538,7 +538,7 @@ export function registerEditTools(server: McpServer) {
       keyword: z.string().trim().max(200).optional().describe("The keyword it should rank for. Added to the target list if it isn't on it"),
       page: z.string().url().max(500).optional().describe("The page to refresh, or the planned address"),
       planned_for: isoDate.optional(),
-      notes: z.string().trim().max(1000).optional().describe("The angle, outline or reason, in plain text"),
+      notes: z.string().trim().max(NOTES_MAX).optional().describe("The angle, outline or reason, in plain text"),
     }),
     run: async (input) => {
       const site = await openWebsite(input.website, "/content")

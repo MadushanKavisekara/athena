@@ -141,7 +141,6 @@ const FEATURES: Feature[] = [
           items={content.items}
           workspaceId={content.workspaceId}
           defaultDate={content.defaultDate}
-          keywordOptions={content.keywordOptions}
         />
       </div>
     ),

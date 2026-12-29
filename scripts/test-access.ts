@@ -134,6 +134,7 @@ async function main() {
     { name: "add gap target", pages: ["/competitors", "/keywords"], run: () => competitors.addGapTarget({ workspaceId: WS, keyword: "gap keyword", volume: 10, difficulty: 5 }) },
     { name: "remove competitor", pages: ["/competitors"], run: async () => { await competitors.removeCompetitor(WS, "comp_1"); return { ok: true } } },
     { name: "add blog", pages: ["/content"], run: () => content.saveContentItem(null, form({ title: "New blog", status: "planned" })) },
+    { name: "edit blog", pages: ["/content"], run: () => content.updateContentItem(WS, "content_1", { notes: "Edited" }) },
     { name: "move blog", pages: ["/content"], run: () => content.moveContentItem({ workspaceId: WS, id: "content_1", status: "writing", orderedIds: ["content_1"] }) },
     { name: "delete blog", pages: ["/content"], run: () => content.deleteContentItem(WS, "content_2") },
     { name: "import blogs", pages: ["/content"], run: () => tables.runTableImport({ workspaceId: WS, entity: "content", filename: "b.csv", mapping: { T: "title" }, rows: [{ T: "Imported blog" }] }) },

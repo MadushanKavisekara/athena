@@ -6,7 +6,6 @@ import {
   RiAddLine,
   RiArrowUpDownLine,
   RiDeleteBinLine,
-  RiEditLine,
 } from "@remixicon/react"
 import { Button } from "@/components/Button"
 import {
@@ -21,15 +20,17 @@ import { Input } from "@/components/Input"
 import { Label } from "@/components/Label"
 import { SelectNative } from "@/components/SelectNative"
 import { Textarea } from "@/components/Textarea"
-import { deleteContentItem, saveContentItem } from "@/actions/content"
+import { saveContentItem } from "@/actions/content"
 import {
   CONTENT_KINDS,
   CONTENT_STATUSES,
+  NOTES_MAX,
   type ContentStatus,
 } from "@/lib/constants"
-import { cx } from "@/lib/utils"
+import { cx, focusRing } from "@/lib/utils"
 import type { BoardItem } from "@/db/outcomes"
-import { StatusMessage, type Status } from "./StatusMessage"
+import { DeleteContentItemDialog } from "./DeleteContentItem"
+import { StatusMessage } from "./StatusMessage"
 import { CustomFieldInputs } from "./CustomFields"
 import { tagSizeClasses } from "./tagStyle"
 
@@ -56,50 +57,34 @@ export function StatusTag({ status }: { status: string }) {
 const dialogClass =
   "max-h-[calc(100vh-2rem)] overflow-y-auto border-(--line-strong) bg-(--sunken) p-5 dark:bg-(--sunken) sm:max-w-xl"
 
-function ContentItemForm({
+function AddContentItemForm({
   workspaceId,
-  item,
   defaultDate,
-  defaultStatus = "planned",
   keywordOptions,
   onSaved,
-  onDelete,
 }: {
   workspaceId: string
-  item?: BoardItem
   defaultDate: string
-  defaultStatus?: ContentStatus
   keywordOptions: string[]
-  onSaved?: () => void
-  onDelete?: () => void
+  onSaved: () => void
 }) {
   const [state, action, pending] = React.useActionState(saveContentItem, null)
-  const [status, setStatus] = React.useState<ContentStatus>(
-    (item?.status as ContentStatus) ?? defaultStatus,
-  )
-  const [blocked, setBlocked] = React.useState(item?.blocked ?? false)
-  const formRef = React.useRef<HTMLFormElement>(null)
+  const [status, setStatus] = React.useState<ContentStatus>("planned")
+  const [blocked, setBlocked] = React.useState(false)
 
   React.useEffect(() => {
-    if (!state?.ok) return
-    if (!item) formRef.current?.reset()
-    onSaved?.()
-  }, [item, onSaved, state])
-
-  const suffix = item?.id ?? "new"
-  const listId = `content-keywords-${suffix}`
+    if (state?.ok) onSaved()
+  }, [onSaved, state])
 
   return (
-    <form ref={formRef} action={action} className="space-y-4">
+    <form action={action} className="space-y-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
-      {item && <input type="hidden" name="id" value={item.id} />}
 
       <div>
-        <Label htmlFor={`content-title-${suffix}`}>Blog title</Label>
+        <Label htmlFor="content-title-new">Blog title</Label>
         <Input
-          id={`content-title-${suffix}`}
+          id="content-title-new"
           name="title"
-          defaultValue={item?.title ?? ""}
           placeholder="How to measure SEO pipeline impact"
           className="mt-1.5"
           required
@@ -108,28 +93,27 @@ function ContentItemForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor={`content-keyword-${suffix}`}>Target keyword</Label>
+          <Label htmlFor="content-keyword-new">Target keyword</Label>
           <Input
-            id={`content-keyword-${suffix}`}
+            id="content-keyword-new"
             name="targetKeyword"
-            list={listId}
+            list="content-keywords-new"
             autoComplete="off"
-            defaultValue={item?.targetKeyword ?? ""}
             placeholder="seo reporting"
             className="mt-1.5"
           />
-          <datalist id={listId}>
+          <datalist id="content-keywords-new">
             {keywordOptions.map((keyword) => (
               <option key={keyword} value={keyword} />
             ))}
           </datalist>
         </div>
         <div>
-          <Label htmlFor={`content-kind-${suffix}`}>Type</Label>
+          <Label htmlFor="content-kind-new">Type</Label>
           <SelectNative
-            id={`content-kind-${suffix}`}
+            id="content-kind-new"
             name="kind"
-            defaultValue={item?.kind ?? "new"}
+            defaultValue="new"
             className="mt-1.5"
           >
             {CONTENT_KINDS.map((option) => (
@@ -143,9 +127,9 @@ function ContentItemForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor={`content-status-${suffix}`}>Stage</Label>
+          <Label htmlFor="content-status-new">Stage</Label>
           <SelectNative
-            id={`content-status-${suffix}`}
+            id="content-status-new"
             name="status"
             value={status}
             onChange={(event) => setStatus(event.target.value as ContentStatus)}
@@ -159,12 +143,11 @@ function ContentItemForm({
           </SelectNative>
         </div>
         <div>
-          <Label htmlFor={`content-planned-${suffix}`}>Due date</Label>
+          <Label htmlFor="content-planned-new">Due date</Label>
           <Input
-            id={`content-planned-${suffix}`}
+            id="content-planned-new"
             name="plannedPublishDate"
             type="date"
-            defaultValue={item?.plannedPublishDate ?? ""}
             className="mt-1.5"
           />
         </div>
@@ -172,42 +155,41 @@ function ContentItemForm({
 
       {status === "published" && (
         <div>
-          <Label htmlFor={`content-published-${suffix}`}>Published date</Label>
+          <Label htmlFor="content-published-new">Published date</Label>
           <Input
-            id={`content-published-${suffix}`}
+            id="content-published-new"
             name="publishedAt"
             type="date"
-            defaultValue={item?.publishedAt ?? defaultDate}
+            defaultValue={defaultDate}
             className="mt-1.5"
           />
         </div>
       )}
 
       <div>
-        <Label htmlFor={`content-url-${suffix}`}>Page URL</Label>
+        <Label htmlFor="content-url-new">Page URL</Label>
         <Input
-          id={`content-url-${suffix}`}
+          id="content-url-new"
           name="targetUrl"
           type="url"
-          defaultValue={item?.targetUrl ?? ""}
           placeholder="https://example.com/blog/article"
           className="mt-1.5"
         />
       </div>
 
       <div>
-        <Label htmlFor={`content-notes-${suffix}`}>Notes</Label>
+        <Label htmlFor="content-notes-new">Notes</Label>
         <Textarea
-          id={`content-notes-${suffix}`}
+          id="content-notes-new"
           name="notes"
-          rows={2}
-          defaultValue={item?.notes ?? ""}
+          rows={6}
+          maxLength={NOTES_MAX}
           placeholder="Brief link, feedback, or anything to remember"
           className="mt-1.5"
         />
       </div>
 
-      <CustomFieldInputs idPrefix={`content-custom-${suffix}`} values={item?.custom} />
+      <CustomFieldInputs idPrefix="content-custom-new" />
 
       <div className="rounded-lg border border-(--line) p-3">
         <label className="flex items-center gap-2 text-sm text-(--fg) dark:text-(--fg)">
@@ -224,7 +206,6 @@ function ContentItemForm({
           <Input
             name="blockedReason"
             aria-label="What is it waiting on?"
-            defaultValue={item?.blockedReason ?? ""}
             placeholder="What is it waiting on?"
             className="mt-2"
           />
@@ -233,20 +214,9 @@ function ContentItemForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" isLoading={pending}>
-          {item ? "Save changes" : "Add blog"}
+          Add blog
         </Button>
         <StatusMessage state={state} />
-        {onDelete && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="ml-auto text-(--bad-text) dark:text-(--bad-text)"
-            onClick={onDelete}
-          >
-            <RiDeleteBinLine className="mr-1 size-4" aria-hidden />
-            Delete blog
-          </Button>
-        )}
       </div>
     </form>
   )
@@ -280,7 +250,7 @@ export function AddContentItemDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="mt-4">
-          <ContentItemForm
+          <AddContentItemForm
             key={String(open)}
             workspaceId={workspaceId}
             defaultDate={defaultDate}
@@ -293,167 +263,49 @@ export function AddContentItemDialog({
   )
 }
 
-/** Controlled edit dialog, shared by the board and the list. */
-export function EditContentItemDialog({
-  item,
-  workspaceId,
-  defaultDate,
-  keywordOptions,
-  open,
-  onOpenChange,
-}: {
-  item: BoardItem
-  workspaceId: string
-  defaultDate: string
-  keywordOptions: string[]
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const [confirming, setConfirming] = React.useState(false)
-  const close = React.useCallback(() => {
-    setConfirming(false)
-    onOpenChange(false)
-  }, [onOpenChange])
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-    >
-      <DialogContent className={confirming ? confirmDialogClass : dialogClass}>
-        {confirming ? (
-          <DeleteConfirm
-            item={item}
-            workspaceId={workspaceId}
-            onCancel={() => setConfirming(false)}
-            onDeleted={close}
-          />
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle className="text-base font-medium">Edit blog</DialogTitle>
-              <DialogDescription className="sr-only">
-                Update the stage, keyword and publishing details.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="mt-4">
-              <ContentItemForm
-                key={`${item.id}-${String(open)}`}
-                workspaceId={workspaceId}
-                item={item}
-                defaultDate={defaultDate}
-                keywordOptions={keywordOptions}
-                onSaved={close}
-                onDelete={() => setConfirming(true)}
-              />
-            </div>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-const confirmDialogClass =
-  "border-(--line-strong) bg-(--sunken) p-5 dark:bg-(--sunken) sm:max-w-md"
-
-/**
- * Asks inside the app rather than with the browser's own popup, which some
- * browsers and app windows block or answer "no" to without showing it.
- */
-function DeleteConfirm({
-  item,
-  workspaceId,
-  onCancel,
-  onDeleted,
-}: {
-  item: BoardItem
-  workspaceId: string
-  onCancel: () => void
-  onDeleted: () => void
-}) {
-  const [state, setState] = React.useState<Status>(null)
-  const [pending, startTransition] = React.useTransition()
-
-  function remove() {
-    startTransition(async () => {
-      const result = await deleteContentItem(workspaceId, item.id)
-      if (result.ok) onDeleted()
-      else setState(result)
-    })
-  }
-
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle className="text-base font-medium">Delete this blog?</DialogTitle>
-        <DialogDescription className="mt-2 text-sm text-(--fg-3)">
-          &ldquo;{item.title}&rdquo; will be removed from the board. This
-          can&rsquo;t be undone.
-        </DialogDescription>
-      </DialogHeader>
-      <StatusMessage state={state} className="mt-4" />
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel} disabled={pending}>
-          Cancel
-        </Button>
-        <Button variant="destructive" isLoading={pending} onClick={remove}>
-          Delete blog
-        </Button>
-      </div>
-    </>
-  )
-}
-
-/** Delete straight from the board's card menu or the list's bin button. */
-export function DeleteContentItemDialog({
-  item,
-  workspaceId,
-  open,
-  onOpenChange,
-}: {
-  item: BoardItem
-  workspaceId: string
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const close = React.useCallback(() => onOpenChange(false), [onOpenChange])
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={confirmDialogClass}>
-        {open && (
-          <DeleteConfirm
-            item={item}
-            workspaceId={workspaceId}
-            onCancel={close}
-            onDeleted={close}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 type SortKey = "title" | "status" | "planned" | "published"
 
 function ContentRow({
   item,
   workspaceId,
-  defaultDate,
-  keywordOptions,
+  isOpen,
+  onOpen,
 }: {
   item: BoardItem
   workspaceId: string
-  defaultDate: string
-  keywordOptions: string[]
+  isOpen: boolean
+  onOpen: () => void
 }) {
   const canChange = useCanEdit()
-  const [open, setOpen] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
 
   return (
-    <tr className="border-b border-(--line) last:border-0 dark:border-(--line)">
+    <tr
+      // The title is a button too, for the keyboard.
+      onClick={(event) => {
+        if (!canChange || deleting) return
+        if ((event.target as HTMLElement).closest("a, button")) return
+        if (window.getSelection()?.toString()) return
+        onOpen()
+      }}
+      className={cx(
+        "border-b border-(--line) transition-colors last:border-0",
+        canChange && "cursor-pointer hover:bg-(--ink)/[0.025]",
+        isOpen && "bg-(--sel-bg) hover:bg-(--sel-bg)",
+      )}
+    >
       <td className="px-4 py-3">
-        <p className="font-medium text-(--fg) dark:text-(--fg)">{item.title}</p>
+        {canChange ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className={cx("rounded-sm text-left font-medium text-(--fg)", focusRing)}
+          >
+            {item.title}
+          </button>
+        ) : (
+          <p className="font-medium text-(--fg)">{item.title}</p>
+        )}
         {item.targetKeyword && (
           <p className="mt-0.5 text-xs text-(--muted-2)">{item.targetKeyword}</p>
         )}
@@ -486,22 +338,6 @@ function ContentRow({
       </td>
       {canChange && <td className="px-4 py-3 text-right">
         <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            className="px-2"
-            aria-label={`Edit ${item.title}`}
-            onClick={() => setOpen(true)}
-          >
-            <RiEditLine className="size-4" aria-hidden />
-          </Button>
-          <EditContentItemDialog
-            item={item}
-            workspaceId={workspaceId}
-            defaultDate={defaultDate}
-            keywordOptions={keywordOptions}
-            open={open}
-            onOpenChange={setOpen}
-          />
           <Button
             variant="ghost"
             className="px-2 text-(--bad-text) dark:text-(--bad-text)"
@@ -539,13 +375,13 @@ export function BlockedTag({ reason }: { reason?: string | null }) {
 export function ContentTable({
   items,
   workspaceId,
-  defaultDate,
-  keywordOptions,
+  openId,
+  onOpen,
 }: {
   items: BoardItem[]
   workspaceId: string
-  defaultDate: string
-  keywordOptions: string[]
+  openId: string | null
+  onOpen: (id: string) => void
 }) {
   const [sortKey, setSortKey] = React.useState<SortKey>("status")
   const [ascending, setAscending] = React.useState(true)
@@ -625,8 +461,8 @@ export function ContentTable({
               key={item.id}
               item={item}
               workspaceId={workspaceId}
-              defaultDate={defaultDate}
-              keywordOptions={keywordOptions}
+              isOpen={item.id === openId}
+              onOpen={() => onOpen(item.id)}
             />
           ))}
         </tbody>

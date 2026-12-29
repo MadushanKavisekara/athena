@@ -48,6 +48,9 @@ export const CONTENT_KINDS = [
   { id: "refresh", label: "Refresh" },
 ] as const
 
+/** Longest notes a blog can hold: room for a full brief. */
+export const NOTES_MAX = 10_000
+
 export const KEYWORD_PRIORITIES = [
   { id: "high", label: "High" },
   { id: "medium", label: "Medium" },
