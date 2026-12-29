@@ -1,3 +1,4 @@
+import * as React from "react"
 import { EditOnly } from "@/components/app/Access"
 import { PageHeader } from "@/components/app/PageHeader"
 import { Panel } from "@/components/app/Panel"
@@ -9,12 +10,15 @@ import {
   ContentTable,
 } from "@/components/app/ContentTracker"
 import { ContentBoard } from "@/components/app/ContentBoard"
+import { ContentItemPanel } from "@/components/app/ContentItemPanel"
 import { formatters } from "@/lib/format"
 import { ImportDialog } from "@/components/app/TableImport"
 import { CustomFieldsProvider } from "@/components/app/CustomFields"
 import type { ContentPageData } from "@/routes/_main/content"
 
 export function ContentPage({ data }: { data: ContentPageData }) {
+  // Held here so a blog stays open when switching between board and list.
+  const [openId, setOpenId] = React.useState<string | null>(null)
   if (!data) return null
   const {
     isList, workspaceId, items, statusCounts, keywordOptions, customFields, memory, defaultDate, inProgress, blocked,
@@ -64,8 +68,8 @@ export function ContentPage({ data }: { data: ContentPageData }) {
             <ContentTable
               items={items}
               workspaceId={workspaceId}
-              defaultDate={defaultDate}
-              keywordOptions={keywordOptions}
+              openId={openId}
+              onOpen={setOpenId}
             />
           </Panel>
         ) : (
@@ -73,10 +77,19 @@ export function ContentPage({ data }: { data: ContentPageData }) {
             items={items}
             workspaceId={workspaceId}
             defaultDate={defaultDate}
-            keywordOptions={keywordOptions}
+            openId={openId}
+            onOpen={setOpenId}
           />
         )}
       </div>
+
+      <ContentItemPanel
+        items={items}
+        openId={openId}
+        onOpenChange={setOpenId}
+        workspaceId={workspaceId}
+        keywordOptions={keywordOptions}
+      />
     </CustomFieldsProvider>
   )
 }

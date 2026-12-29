@@ -9,12 +9,15 @@ import { nextSortOrder } from "@/db/outcomes"
 import { ensureTargetKeyword } from "@/db/targets"
 import { toISO } from "@/lib/dates"
 import {
+  contentChangesSchema,
   contentInputSchema,
   contentMoveSchema,
   resolvePublishedAt,
+  type ContentChanges,
 } from "@/lib/outcomes"
 import { getCustomFields } from "@/db/tableImport"
 import { mergeCustomFormValues } from "@/lib/tableImport"
+import type { ContentStatus } from "@/lib/constants"
 import type { ActionResult } from "./metrics"
 
 function revalidateContent() {
@@ -140,6 +143,79 @@ export async function saveContentItem(
     ok: true,
     message: data.id ? `Updated "${data.title}".` : `Added "${data.title}".`,
   }
+}
+
+/**
+ * Saves only the details that changed in a blog's panel, so two people with
+ * the same blog open don't undo each other's work.
+ */
+export async function updateContentItem(
+  workspaceId: string,
+  id: string,
+  changes: ContentChanges,
+): Promise<ActionResult> {
+  await requireUser()
+  await requirePageAccess(workspaceId, "/content", "edit")
+  const parsed = contentChangesSchema.safeParse(changes)
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" }
+  }
+  const { custom, status, publishedAt, targetKeyword, blocked, blockedReason, ...plain } = parsed.data
+
+  const [existing] = await db
+    .select()
+    .from(contentItems)
+    .where(and(eq(contentItems.id, id), eq(contentItems.workspaceId, workspaceId)))
+    .limit(1)
+  if (!existing) return { ok: false, error: "This blog is no longer on the board." }
+
+  const values: Partial<typeof contentItems.$inferInsert> = { updatedAt: new Date() }
+  if (plain.title !== undefined) values.title = plain.title
+  if (plain.kind !== undefined) values.kind = plain.kind
+  if (plain.targetUrl !== undefined) values.targetUrl = plain.targetUrl || null
+  if (plain.notes !== undefined) values.notes = plain.notes || null
+  if (plain.plannedPublishDate !== undefined) values.plannedPublishDate = plain.plannedPublishDate || null
+
+  if (targetKeyword !== undefined) {
+    values.targetKeyword = targetKeyword || null
+    values.keywordId = targetKeyword ? await ensureTargetKeyword(workspaceId, targetKeyword) : null
+  }
+
+  const nextStatus = status ?? (existing.status as ContentStatus)
+  if (status !== undefined || publishedAt !== undefined) {
+    values.publishedAt = resolvePublishedAt({
+      status: nextStatus,
+      provided: publishedAt,
+      existing: existing.publishedAt,
+      today: toISO(new Date()),
+    })
+  }
+  if (nextStatus !== existing.status) {
+    values.status = nextStatus
+    // A card that changes column lands at the bottom of its new column.
+    values.sortOrder = await nextSortOrder(workspaceId, nextStatus)
+  }
+
+  if (blocked !== undefined || blockedReason !== undefined) {
+    const isBlocked = blocked ?? existing.blocked
+    values.blocked = isBlocked
+    values.blockedReason = isBlocked ? (blockedReason ?? existing.blockedReason) || null : null
+  }
+
+  if (custom) {
+    const fields = await getCustomFields(workspaceId, "content")
+    const form = new FormData()
+    for (const [fieldId, value] of Object.entries(custom)) form.set(`custom:${fieldId}`, value)
+    values.custom = mergeCustomFormValues(form, existing.custom, new Set(fields.map((field) => field.id)))
+  }
+
+  await db
+    .update(contentItems)
+    .set(values)
+    .where(and(eq(contentItems.id, id), eq(contentItems.workspaceId, workspaceId)))
+
+  revalidateContent()
+  return { ok: true, message: "Saved" }
 }
 
 export async function deleteContentItem(

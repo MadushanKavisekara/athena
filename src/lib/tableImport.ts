@@ -10,6 +10,7 @@ import {
   CONTENT_STATUSES,
   KEYWORD_INTENTS,
   KEYWORD_PRIORITIES,
+  NOTES_MAX,
 } from "./constants"
 
 export type ImportEntity = "keyword" | "content"
@@ -183,7 +184,7 @@ const CONTENT_FIELDS: BuiltInField[] = [
     key: "notes",
     label: "Notes",
     kind: "text",
-    maxLength: 1000,
+    maxLength: NOTES_MAX,
     aliases: ["notes", "note", "comments", "comment", "brief", "brief link"],
   },
   {

@@ -35,26 +35,15 @@ import { moveContentItem } from "@/actions/content"
 import { CONTENT_STATUSES, type ContentStatus } from "@/lib/constants"
 import { cx, focusRing } from "@/lib/utils"
 import type { BoardItem } from "@/db/outcomes"
-import {
-  BlockedTag,
-  DeleteContentItemDialog,
-  EditContentItemDialog,
-} from "./ContentTracker"
+import { BlockedTag } from "./ContentTracker"
+import { DeleteContentItemDialog } from "./DeleteContentItem"
+import { StageIcon } from "./StageIcon"
 import { StatusMessage, type Status } from "./StatusMessage"
 import { tagSizeClasses } from "./tagStyle"
 
 type Columns = Record<ContentStatus, string[]>
 
 const STATUS_IDS = CONTENT_STATUSES.map((s) => s.id)
-
-/** How far along each stage is, drawn as a filling circle in the column header. */
-const STAGE_ICON: Record<ContentStatus, { fill: number; color: string }> = {
-  planned: { fill: 0, color: "text-(--fg-3)" },
-  research: { fill: 0.25, color: "text-(--chart-2)" },
-  writing: { fill: 0.5, color: "text-(--accent)" },
-  review: { fill: 0.75, color: "text-(--chart-3)" },
-  published: { fill: 1, color: "text-(--chart-5)" },
-}
 
 const PRIORITY_BARS: Record<string, number> = { high: 3, medium: 2, low: 1 }
 
@@ -80,12 +69,16 @@ export function ContentBoard({
   items,
   workspaceId,
   defaultDate,
-  keywordOptions,
+  openId = null,
+  onOpen,
 }: {
   items: BoardItem[]
   workspaceId: string
   defaultDate: string
-  keywordOptions: string[]
+  /** The blog open in the sidebar. */
+  openId?: string | null
+  /** Left out where there is no sidebar to open, as on the website. */
+  onOpen?: (id: string) => void
 }) {
   const [byId, setById] = React.useState(() => new Map(items.map((i) => [i.id, i])))
   const [columns, setColumns] = React.useState<Columns>(() => group(items))
@@ -234,9 +227,9 @@ export function ContentBoard({
                       key={id}
                       item={item}
                       workspaceId={workspaceId}
-                      defaultDate={defaultDate}
-                      keywordOptions={keywordOptions}
                       today={defaultDate}
+                      isOpen={id === openId}
+                      onOpen={onOpen && (() => onOpen(id))}
                       onMove={(to) => moveTo(id, to)}
                     />
                   )
@@ -295,57 +288,22 @@ function BoardColumn({
   )
 }
 
-function StageIcon({ status }: { status: ContentStatus }) {
-  const { fill, color } = STAGE_ICON[status]
-  if (fill === 1) {
-    return (
-      <svg viewBox="0 0 16 16" className={cx("size-3.5 shrink-0", color)} aria-hidden>
-        <circle cx="8" cy="8" r="7" fill="currentColor" />
-        <path
-          d="M5 8.2 7 10.2 11 6"
-          fill="none"
-          stroke="var(--panel)"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    )
-  }
-  // A pie slice that starts at twelve o'clock and sweeps clockwise.
-  const angle = fill * 2 * Math.PI
-  const x = 8 + 4 * Math.sin(angle)
-  const y = 8 - 4 * Math.cos(angle)
-  const large = fill > 0.5 ? 1 : 0
-  return (
-    <svg viewBox="0 0 16 16" className={cx("size-3.5 shrink-0", color)} aria-hidden>
-      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      {fill === 0.5 ? (
-        <path d="M8 4 A4 4 0 0 1 8 12 Z" fill="currentColor" />
-      ) : fill > 0 ? (
-        <path d={`M8 8 L8 4 A4 4 0 ${large} 1 ${x} ${y} Z`} fill="currentColor" />
-      ) : null}
-    </svg>
-  )
-}
-
 function SortableCard({
   item,
   workspaceId,
-  defaultDate,
-  keywordOptions,
   today,
+  isOpen,
+  onOpen,
   onMove,
 }: {
   item: BoardItem
   workspaceId: string
-  defaultDate: string
-  keywordOptions: string[]
   today: string
+  isOpen: boolean
+  onOpen?: () => void
   onMove: (status: ContentStatus) => void
 }) {
   const canChange = useCanEdit()
-  const [editing, setEditing] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const {
     attributes,
@@ -368,15 +326,15 @@ function SortableCard({
         {...attributes}
         {...listeners}
         role="button"
-        aria-label={`${item.title}. Press space to pick up, or enter to edit.`}
-        onClick={() => setEditing(true)}
+        aria-label={`${item.title}. Press space to pick up, or enter to open.`}
+        onClick={onOpen}
         onKeyDown={(event) => {
           listeners?.onKeyDown?.(event)
-          if (event.key === "Enter") setEditing(true)
+          if (event.key === "Enter") onOpen?.()
         }}
         className={cx("cursor-grab rounded-xl active:cursor-grabbing", focusRing)}
       >
-        <CardBody item={item} today={today} />
+        <CardBody item={item} today={today} open={isOpen} />
       </div>
 
       <DropdownMenu>
@@ -393,8 +351,12 @@ function SortableCard({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem onSelect={() => setEditing(true)}>Edit</DropdownMenuItem>
-          <DropdownMenuSeparator />
+          {onOpen && (
+            <>
+              <DropdownMenuItem onSelect={onOpen}>Open</DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuLabel>Move to</DropdownMenuLabel>
           {CONTENT_STATUSES.filter((s) => s.id !== item.status).map((s) => (
             <DropdownMenuItem key={s.id} onSelect={() => onMove(s.id)}>
@@ -417,14 +379,6 @@ function SortableCard({
         open={deleting}
         onOpenChange={setDeleting}
       />
-      <EditContentItemDialog
-        item={item}
-        workspaceId={workspaceId}
-        defaultDate={defaultDate}
-        keywordOptions={keywordOptions}
-        open={editing}
-        onOpenChange={setEditing}
-      />
     </div>
   )
 }
@@ -432,10 +386,12 @@ function SortableCard({
 function CardBody({
   item,
   today,
+  open,
   dragging,
 }: {
   item: BoardItem
   today: string
+  open?: boolean
   dragging?: boolean
 }) {
   const published = item.status === "published"
@@ -451,6 +407,7 @@ function CardBody({
         // One layer only: the lane is the outer layer for the cards inside it.
         "panel card-interactive p-3 text-left shadow-[0_0_0_1px_color-mix(in_srgb,var(--ink)_8%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--ink)_4%,transparent),0_1px_2px_rgba(0,0,0,0.35)]",
         item.blocked && "shadow-[0_0_0_1px_rgba(239,68,68,0.3),0_1px_2px_rgba(0,0,0,0.35)]!",
+        open && "bg-[color-mix(in_srgb,var(--ink)_5%,var(--panel))]!",
         dragging && "rotate-1 bg-surface-hover shadow-[0_0_0_1px_color-mix(in_srgb,var(--ink)_10%,transparent),0_12px_32px_rgba(0,0,0,0.5)]!",
       )}
     >

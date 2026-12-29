@@ -46,6 +46,8 @@ Settings, Integrations, PostHog; only the pages you need join the menu:
 
 - **Content**: a writing board (Planned, Research, Writing, Review, Published)
   with drag and drop, due dates, priority and blocked cards. A list view too.
+  Click a blog to open it in a sidebar: read its notes and change any
+  detail in place. Changes save by themselves.
 - **Audits**: a full site audit every week, automatically, or with one
   button whenever you like. Page checks, duplicate
   copy, broken links, Search Console 404s and mobile page weight, scored and

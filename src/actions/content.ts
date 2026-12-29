@@ -4,5 +4,6 @@ import { serverAction } from "@/lib/rpc/client"
 import type * as server from "@/server/actions/content"
 
 export const saveContentItem = serverAction<typeof server.saveContentItem>("content.saveContentItem")
+export const updateContentItem = serverAction<typeof server.updateContentItem>("content.updateContentItem")
 export const deleteContentItem = serverAction<typeof server.deleteContentItem>("content.deleteContentItem")
 export const moveContentItem = serverAction<typeof server.moveContentItem>("content.moveContentItem")
