@@ -110,7 +110,8 @@ Recordings also need the **Session recording Read** permission. They are
 fetched when opened, played in the page and never saved. Answers from PostHog
 are kept in the server's memory for five minutes. Implementation:
 [questions](../src/lib/visitors/queries.ts), [answers](../src/lib/visitors/load.ts),
-[menu](../src/lib/visitors/pages.ts). Run `pnpm test:visitors`.
+[menu](../src/lib/visitors/pages.ts). Run `pnpm test:visitors`. The world map's
+dots are made once by `node scripts/build-world-map.mjs`.
 
 ### Daily figures
 

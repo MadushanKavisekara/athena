@@ -23,7 +23,7 @@ function chance(seed: string) {
 }
 const pick = <T>(list: readonly T[], seed: string) => list[Math.floor(chance(seed) * list.length)]
 
-const COUNTRIES = [["United States", "US", 0.34], ["United Kingdom", "GB", 0.17], ["Germany", "DE", 0.11], ["Canada", "CA", 0.09], ["India", "IN", 0.08], ["Australia", "AU", 0.07], ["Netherlands", "NL", 0.05], ["France", "FR", 0.04]] as const
+const COUNTRIES = [["United States", "US", 0.34], ["United Kingdom", "GB", 0.17], ["Germany", "DE", 0.11], ["Canada", "CA", 0.09], ["India", "IN", 0.08], ["Australia", "AU", 0.07], ["Netherlands", "NL", 0.05], ["France", "FR", 0.04], ["Brazil", "BR", 0.02], ["Singapore", "SG", 0.015], ["United Arab Emirates", "AE", 0.01], ["Japan", "JP", 0.005]] as const
 const PAGES = [["/", 0.42], ["/pricing", 0.24], ["/features/rank-tracking", 0.17], ["/blog/seo-analytics-dashboard", 0.15], ["/blog/track-ai-traffic-ga4", 0.12], ["/demo", 0.08], ["/compare/alternatives", 0.07]] as const
 const CHANNELS = [["Organic Search", "google.com", 0.44], ["Direct", "", 0.26], ["AI", "chatgpt.com", 0.12], ["Referral", "news.ycombinator.com", 0.08], ["Organic Social", "linkedin.com", 0.06], ["Email", "", 0.04]] as const
 const PLANS = [["Starter", 49], ["Team", 149], ["Agency", 399]] as const

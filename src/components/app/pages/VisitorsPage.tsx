@@ -8,10 +8,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRoot, Tab
 import { ShareBar } from "@/components/app/ShareBar"
 import { BusyHours, Steps } from "@/components/app/visitors/charts"
 import { BarRows, CardTabs, share, VisitorsUnavailable } from "@/components/app/visitors/shared"
+import { CountriesPanel } from "@/components/app/visitors/WorldMap"
 import { formatters } from "@/lib/format"
 import { shortComparison } from "@/lib/dates"
 import { GOALS } from "@/lib/visitors/goals"
-import { flag, type PeopleRow, type SourceTab } from "@/lib/visitors/types"
+import { type PeopleRow, type SourceTab } from "@/lib/visitors/types"
 import type { VisitorsPageData } from "@/routes/_main/visitors"
 
 const TABS: { id: SourceTab; label: string }[] = [
@@ -70,12 +71,13 @@ export function VisitorsPage({ data }: { data: VisitorsPageData }) {
         </Panel>
       </div>
 
+      <CountriesPanel className="mt-3.5" rows={people.countries} action={action?.label} search={search} />
+
       <SourcesPanel sources={sources} action={Boolean(action)} did={goal?.did} />
 
       <div className="mt-3.5 grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-        <Panel title="Countries"><PeopleBars rows={people.countries} /></Panel>
         <Panel title="Pages"><PeopleBars rows={people.pages} /></Panel>
-        <div className="flex flex-col gap-3.5 md:col-span-2 md:flex-row xl:col-span-1 xl:flex-col">
+        <div className="flex flex-col gap-3.5 md:flex-row xl:col-span-2">
           {steps.length > 1 && <Panel title="Devices" className="flex-1"><PeopleBars rows={people.devices} /></Panel>}
           {settings.contacts.length > 0 && (
             <Panel title="Got in touch another way" className="flex-1">
@@ -94,7 +96,7 @@ export function VisitorsPage({ data }: { data: VisitorsPageData }) {
 
 function PeopleBars({ rows }: { rows: PeopleRow[] }) {
   const total = rows.reduce((sum, row) => sum + row.visitors, 0)
-  return <BarRows empty="No visitors in this range." rows={rows.map((row) => ({ label: row.label, prefix: flag(row.code), value: row.visitors, note: share(row.visitors, total) }))} />
+  return <BarRows empty="No visitors in this range." rows={rows.map((row) => ({ label: row.label, value: row.visitors, note: share(row.visitors, total) }))} />
 }
 
 function SourcesPanel({ sources, action, did }: { sources: Extract<VisitorsPageData, { state: "ready" }>["sources"]; action: boolean; did?: string }) {

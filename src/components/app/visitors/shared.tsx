@@ -65,7 +65,7 @@ export function Place({ visit }: { visit: Visit | null }) {
 
 /** Rows with a thin bar, for "how many of each". */
 export function BarRows({ rows, empty, limit = 8 }: {
-  rows: { label: string; value: number; prefix?: string; note?: string }[]
+  rows: { label: string; value: number; note?: string }[]
   empty: string
   limit?: number
 }) {
@@ -77,7 +77,7 @@ export function BarRows({ rows, empty, limit = 8 }: {
       {shown.map((row) => (
         <li key={row.label}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate text-(--fg-2)" title={row.label}>{row.prefix ? `${row.prefix} ` : ""}{row.label}</span>
+            <span className="min-w-0 truncate text-(--fg-2)" title={row.label}>{row.label}</span>
             <span className="flex shrink-0 items-baseline gap-2">
               <span className="font-medium tabular-nums text-(--fg)">{formatters.number(row.value)}</span>
               {row.note && <span className="w-11 text-right text-xs tabular-nums text-(--muted-2)">{row.note}</span>}
