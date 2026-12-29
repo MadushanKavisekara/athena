@@ -15,6 +15,7 @@ export function PerformanceMenu({
   value,
   options,
   onChange,
+  onOpen,
   disabled = false,
   className,
 }: {
@@ -22,13 +23,15 @@ export function PerformanceMenu({
   value: string
   options: { value: string; label: string }[]
   onChange: (value: string) => void
+  /** Runs as the menu opens, to load its choices ahead. */
+  onOpen?: () => void
   disabled?: boolean
   className?: string
 }) {
   const current =
     options.find((option) => option.value === value)?.label ?? value
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => { if (open) onOpen?.() }}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"

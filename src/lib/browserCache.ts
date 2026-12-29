@@ -1,4 +1,5 @@
 import * as React from "react"
+import { dropCopies } from "@/lib/pageCopies"
 
 /**
  * A copy of Google and Bing search detail kept in the visitor's own browser
@@ -55,8 +56,9 @@ async function write(key: string, value: unknown) {
   })
 }
 
-/** Removes every saved copy. Called when someone signs out. */
+/** Removes every saved copy, of pages too. Called when someone signs out. */
 export async function clearBrowserCache() {
+  await dropCopies()
   const db = await open()
   if (!db) return
   await new Promise<void>((resolve) => {

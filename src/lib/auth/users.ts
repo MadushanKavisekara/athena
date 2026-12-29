@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { and, asc, eq, ne } from "drizzle-orm"
 import { cookies, headers } from "@/server/request"
-import { perRequest, requestState } from "@/server/context"
+import { perRequest, perRequestBy, requestState } from "@/server/context"
 import { db } from "@/db"
 import { runBatch } from "@/db/bulk"
 import { appUsers, betaWaitlist, userAvatars } from "@/db/schema"
@@ -20,6 +20,9 @@ export async function getUser(email: string) {
   const [row] = await db.select().from(appUsers).where(and(eq(appUsers.email, email.toLowerCase()), eq(appUsers.active, true)))
   return row ?? null
 }
+
+/** The same, asked once per request: the gate and every loader share the answer. */
+export const getSignedInUser = perRequestBy(getUser)
 
 /** The account for an email whether or not it may still sign in. */
 export async function getAccount(email: string) {
@@ -98,9 +101,9 @@ export async function getAvatar(id: string, viewer?: { email: string; role: stri
 export const currentUser = perRequest(async () => {
   // An AI agent's key names the person. Cookies play no part in its requests.
   const agent = requestState()?.agent
-  if (agent) return getUser(agent.email)
+  if (agent) return getSignedInUser(agent.email)
   const devEmail = devBypassEmail((await headers()).get("host"))
-  if (devEmail) return getUser(devEmail)
+  if (devEmail) return getSignedInUser(devEmail)
   const session = readSession((await cookies()).get(SESSION_COOKIE)?.value)
-  return session ? getUser(session.email) : null
+  return session ? getSignedInUser(session.email) : null
 })

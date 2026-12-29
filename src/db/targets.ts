@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm"
-import { db, inList } from "./index"
+import { and, eq, isNotNull, sql } from "drizzle-orm"
+import { db } from "./index"
 import { googleRows } from "@/lib/searchDetail"
-import { fillRankingsFromSearchConsole } from "./keywordPositions"
+import { fillRankingsLater } from "./keywordPositions"
 import { contentItems, keywords } from "./schema"
 import { CONTENT_STATUSES, type ContentStatus } from "@/lib/constants"
 import { subDays } from "date-fns"
@@ -19,18 +19,17 @@ export type TargetKeyword = Awaited<ReturnType<typeof getTargetKeywords>>[number
  * data. A keyword already sitting on page two is a refresh, not a new post.
  */
 export async function getTargetKeywords(workspaceId: string) {
-  const rows = await db
-    .select()
-    .from(keywords)
-    .where(and(eq(keywords.workspaceId, workspaceId), eq(keywords.isTarget, true)))
-    .orderBy(
-      sql`case ${keywords.priority} when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end`,
-      sql`${keywords.volume} desc nulls last`,
-      keywords.keyword,
-    )
-  if (rows.length === 0) return []
-
-  const [content, search] = await Promise.all([
+  // All at once: Google is the slow one, so nothing waits its turn.
+  const [rows, content, searches] = await Promise.all([
+    db
+      .select()
+      .from(keywords)
+      .where(and(eq(keywords.workspaceId, workspaceId), eq(keywords.isTarget, true)))
+      .orderBy(
+        sql`case ${keywords.priority} when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end`,
+        sql`${keywords.volume} desc nulls last`,
+        keywords.keyword,
+      ),
     db
       .select({
         id: contentItems.id,
@@ -40,24 +39,17 @@ export async function getTargetKeywords(workspaceId: string) {
         blocked: contentItems.blocked,
       })
       .from(contentItems)
-      .where(
-        and(
-          eq(contentItems.workspaceId, workspaceId),
-          inList(
-            contentItems.keywordId,
-            rows.map((r) => r.id),
-          ),
-        ),
-      ),
-    getSearchSignal(
-      workspaceId,
-      rows.map((r) => r.keyword),
-    ),
+      .where(and(eq(contentItems.workspaceId, workspaceId), isNotNull(contentItems.keywordId))),
+    recentSearches(workspaceId),
   ])
+  if (rows.length === 0) return []
+  const search = searchSignals(searches, rows.map((r) => r.keyword))
 
   const bestContent = new Map<string, (typeof content)[number]>()
+  const contentCounts = new Map<string, number>()
   for (const item of content) {
     if (!item.keywordId) continue
+    contentCounts.set(item.keywordId, (contentCounts.get(item.keywordId) ?? 0) + 1)
     const current = bestContent.get(item.keywordId)
     const rank = STAGE[item.status as ContentStatus] ?? -1
     if (!current || rank > (STAGE[current.status as ContentStatus] ?? -1)) {
@@ -68,7 +60,7 @@ export async function getTargetKeywords(workspaceId: string) {
   return rows.map((row) => ({
     ...row,
     content: bestContent.get(row.id) ?? null,
-    contentCount: content.filter((c) => c.keywordId === row.id).length,
+    contentCount: contentCounts.get(row.id) ?? 0,
     search: search.get(row.keyword.toLowerCase()) ?? null,
   }))
 }
@@ -79,13 +71,17 @@ export type SearchSignal = {
   position: number
 }
 
-/** The last 28 days of Google searches for each target, matched ignoring case. */
-async function getSearchSignal(workspaceId: string, terms: string[]) {
-  const result = new Map<string, SearchSignal>()
-  const wanted = new Set(terms.map((t) => t.toLowerCase()))
+/** The last 28 days of Google searches for the website. */
+function recentSearches(workspaceId: string) {
   // Search Console's final figures run about three days behind.
   const to = toISO(subDays(new Date(), 3))
-  const searches = await googleRows(workspaceId, "query", { from: toISO(subDays(fromISO(to), 27)), to }, 25_000)
+  return googleRows(workspaceId, "query", { from: toISO(subDays(fromISO(to), 27)), to }, 25_000)
+}
+
+/** Those searches added up for each target, matched ignoring case. */
+function searchSignals(searches: Awaited<ReturnType<typeof googleRows>>, terms: string[]) {
+  const result = new Map<string, SearchSignal>()
+  const wanted = new Set(terms.map((t) => t.toLowerCase()))
   const totals = new Map<string, { clicks: number; impressions: number; weighted: number }>()
   for (const row of searches) {
     const key = row.key.toLowerCase()
@@ -102,22 +98,36 @@ async function getSearchSignal(workspaceId: string, terms: string[]) {
   return result
 }
 
-/**
- * Finds a keyword by text (ignoring case) or creates it as a target.
- * Linking a blog to a keyword makes that keyword a target.
- */
-export async function ensureTargetKeyword(workspaceId: string, text: string) {
-  const keyword = text.trim().replace(/\s+/g, " ")
-  const [existing] = await db
+/** How a keyword is stored: trimmed, with single spaces. */
+const tidy = (text: string) => text.trim().replace(/\s+/g, " ")
+
+/** A keyword by its text, ignoring case. */
+export async function findKeyword(workspaceId: string, text: string) {
+  const [found] = await db
     .select()
     .from(keywords)
     .where(
       and(
         eq(keywords.workspaceId, workspaceId),
-        sql`lower(${keywords.keyword}) = ${keyword.toLowerCase()}`,
+        sql`lower(${keywords.keyword}) = ${tidy(text).toLowerCase()}`,
       ),
     )
     .limit(1)
+  return found ?? null
+}
+
+/**
+ * Finds a keyword by text (ignoring case) or creates it as a target.
+ * Linking a blog to a keyword makes that keyword a target. A caller that has
+ * already looked the keyword up passes what it found.
+ */
+export async function ensureTargetKeyword(
+  workspaceId: string,
+  text: string,
+  known?: Awaited<ReturnType<typeof findKeyword>> | null,
+) {
+  const keyword = tidy(text)
+  const existing = known === undefined ? await findKeyword(workspaceId, text) : known
   if (existing) {
     if (!existing.isTarget) {
       await db
@@ -135,7 +145,7 @@ export async function ensureTargetKeyword(workspaceId: string, text: string) {
     isTarget: true,
     priority: "medium",
   })
-  await fillRankingsFromSearchConsole(workspaceId, { keywordIds: [id] })
+  fillRankingsLater(workspaceId, [id])
   return id
 }
 

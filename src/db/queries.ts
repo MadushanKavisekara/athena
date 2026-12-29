@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only"
 import { requireUser } from "@/lib/auth/access"
+import { perRequestBy } from "@/server/context"
 import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm"
 import { db, inList } from "./index"
 import {
@@ -25,8 +26,19 @@ import type { SourceStatus } from "@/lib/dataSources"
 
 export async function getWorkspaces() {
   const user = await requireUser()
-  return db.select().from(workspaces).where(eq(workspaces.ownerEmail, user.email)).orderBy(desc(workspaces.isDefault), workspaces.name)
+  return ownWorkspaces(user.email)
 }
+
+async function ownWorkspaces(email: string) {
+  return db.select().from(workspaces).where(eq(workspaces.ownerEmail, email)).orderBy(desc(workspaces.isDefault), workspaces.name)
+}
+
+/**
+ * Someone's own workspaces, asked once per request. The gate asks as soon as
+ * it reads the signed cookie, so callers must check the person is signed in
+ * (requireUser) before using the answer.
+ */
+export const getOwnWorkspaces = perRequestBy(ownWorkspaces)
 
 export async function getWorkspaceById(id: string) {
   const user = await requireUser()
@@ -354,14 +366,13 @@ export async function getBacklinkSeries(workspaceId: string, range: DateRange) {
 
 /** Workspace events plus events shared across this user's own workspaces. */
 export async function getAnnotations(workspaceId: string, range?: DateRange) {
-  const [workspace] = await db.select({ ownerEmail: workspaces.ownerEmail }).from(workspaces).where(eq(workspaces.id, workspaceId))
-  if (!workspace) return []
+  const owner = db.select({ ownerEmail: workspaces.ownerEmail }).from(workspaces).where(eq(workspaces.id, workspaceId))
   return db
     .select()
     .from(annotations)
     .where(
       and(
-        or(eq(annotations.workspaceId, workspaceId), and(isNull(annotations.workspaceId), eq(annotations.ownerEmail, workspace.ownerEmail))),
+        or(eq(annotations.workspaceId, workspaceId), and(isNull(annotations.workspaceId), sql`${annotations.ownerEmail} = ${owner}`)),
         range ? gte(annotations.date, range.from) : undefined,
         range ? lte(annotations.date, range.to) : undefined,
       ),

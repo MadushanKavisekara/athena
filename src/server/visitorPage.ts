@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/access"
 import { POSTHOG_ERRORS } from "@/lib/posthog/api"
 import { safeErrorMessage } from "@/lib/security"
 import type { ResolvedFilters, SearchParams } from "@/lib/searchParams"
+import { requestState } from "@/server/context"
 import { getPageWorkspace } from "@/lib/workspace"
 import { visitorSource, type VisitorSource } from "@/lib/visitors/load"
 import { resolveVisitorFilters } from "@/lib/visitors/range"
@@ -29,6 +30,9 @@ export async function visitorPage<T extends object>(
     const data = await load(source, filters)
     return { state: "ready", filters, settings: source.settings, workspaceId: workspace.id, sample: source.state === "sample", ...data }
   } catch (error) {
+    // PostHog may answer next time, so the browser shouldn't keep this.
+    const state = requestState()
+    if (state) state.copyable = false
     return { state: "error", error: safeErrorMessage(error, POSTHOG_ERRORS.failed) }
   }
 }

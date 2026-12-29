@@ -56,9 +56,8 @@ const loadCompetitors = createServerFn()
     const { workspace } = await getPageWorkspace("/competitors")
     if (!workspace) return null
 
-    const cards = await getCompetitorCards(workspace.id)
-    const [rows, own] = await Promise.all([
-      getKeywordComparison(workspace.id, cards),
+    const [[cards, rows], own] = await Promise.all([
+      getCompetitorCards(workspace.id).then(async (found) => [found, await getKeywordComparison(workspace.id, found)] as const),
       getOwnSummary(workspace.id),
     ])
 

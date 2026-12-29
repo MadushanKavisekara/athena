@@ -44,6 +44,7 @@ import {
 import { KEYWORD_INTENTS, KEYWORD_PRIORITIES } from "@/lib/constants"
 import { formatters } from "@/lib/format"
 import { cx, focusRing } from "@/lib/utils"
+import { useGrowingList } from "@/lib/useGrowingList"
 import type { TargetKeyword } from "@/db/targets"
 import type { CustomFieldRef } from "@/lib/tableImport"
 import { BlockedTag, StatusTag } from "./ContentTracker"
@@ -333,6 +334,8 @@ export function TargetKeywordTable({
     return true
   })
 
+  const { rows: drawn, more, left } = useGrowingList(visible, `${workspaceId}\0${filter}\0${query}`)
+
   const filters: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "todo", label: "No blog yet" },
@@ -429,11 +432,12 @@ export function TargetKeywordTable({
               </TableRow>
             </TableHead>
             <TableBody>
-              {visible.map((row) => (
+              {drawn.map((row) => (
                 <TargetRow key={row.id} row={row} workspaceId={workspaceId} clusters={clusters} shown={shown} />
               ))}
             </TableBody>
           </Table>
+          {left && <div ref={more} className="h-24" aria-hidden />}
         </TableRoot>
       )}
     </div>

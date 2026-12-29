@@ -13,7 +13,7 @@ import {
   keywords,
   workspaces,
 } from "@/db/schema"
-import { fillRankingsFromSearchConsole, importRankingRows } from "@/db/keywordPositions"
+import { fillRankingsLater, importRankingRows } from "@/db/keywordPositions"
 import { parsePositionsCsv } from "@/lib/semrush"
 import { toISO } from "@/lib/dates"
 import { isoDateSchema } from "@/lib/outcomes"
@@ -247,7 +247,7 @@ export async function addGapTarget(input: {
       volume: input.volume,
       difficulty: input.difficulty,
     })
-    await fillRankingsFromSearchConsole(input.workspaceId, { keywordIds: [id] })
+    fillRankingsLater(input.workspaceId, [id])
   }
   revalidatePath("/competitors")
   revalidatePath("/keywords", "layout")

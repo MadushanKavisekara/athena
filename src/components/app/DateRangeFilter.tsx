@@ -12,6 +12,9 @@ import {
 import { RANGE_PRESETS, formatRange } from "@/lib/dates"
 import type { CompareMode } from "@/lib/searchParams"
 
+/** Pages whose figures come from Athena's own database. */
+const AHEAD = new Set(["/", "/ai-search", "/backlinks", "/competitors", "/keywords/rankings"])
+
 export function DateRangeFilter({
   preset,
   compareMode,
@@ -37,9 +40,21 @@ export function DateRangeFilter({
     [pathname, router, searchParams],
   )
 
+  // Opening the menu loads each choice ahead, so picking one shows it at once.
+  // Not where every choice is a new question for PostHog.
+  const loadAhead = (open: boolean) => {
+    if (!open || !AHEAD.has(pathname)) return
+    for (const range of Object.keys(RANGE_PRESETS)) {
+      if (range === preset) continue
+      const sp = new URLSearchParams(searchParams.toString())
+      sp.set("range", range)
+      router.prefetch(`${pathname}?${sp.toString()}`)
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select value={preset} onValueChange={(v) => update("range", v)}>
+      <Select value={preset} onValueChange={(v) => update("range", v)} onOpenChange={loadAhead}>
         <SelectTrigger className="w-44">
           <span className="flex items-center gap-2">
             <RiCalendarLine className="size-4 text-(--fg-3)" aria-hidden />

@@ -4,9 +4,10 @@ import { requireUser, requirePageAccess } from "@/lib/auth/access"
 import { revalidatePath } from "@/server/request"
 import { and, eq } from "drizzle-orm"
 import { db } from "@/db"
-import { contentItems, workspaces } from "@/db/schema"
+import { contentItems } from "@/db/schema"
 import { nextSortOrder } from "@/db/outcomes"
-import { ensureTargetKeyword } from "@/db/targets"
+import { ensureTargetKeyword, findKeyword } from "@/db/targets"
+import { runBatch, type BatchStatement } from "@/db/bulk"
 import { toISO } from "@/lib/dates"
 import {
   contentChangesSchema,
@@ -24,15 +25,6 @@ function revalidateContent() {
   revalidatePath("/")
   revalidatePath("/content")
   revalidatePath("/keywords", "layout")
-}
-
-async function workspaceExists(workspaceId: string) {
-  const [workspace] = await db
-    .select({ id: workspaces.id })
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId))
-    .limit(1)
-  return Boolean(workspace)
 }
 
 export async function saveContentItem(
@@ -61,22 +53,24 @@ export async function saveContentItem(
   await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/content", "edit")
 
   const data = parsed.data
-  if (!(await workspaceExists(data.workspaceId))) {
-    return { ok: false, error: "Workspace not found." }
-  }
-
-  const existing = data.id
-    ? await db
-        .select()
-        .from(contentItems)
-        .where(
-          and(
-            eq(contentItems.id, data.id),
-            eq(contentItems.workspaceId, data.workspaceId),
-          ),
-        )
-        .limit(1)
-    : []
+  // Everything the save needs to know, in one go.
+  const [existing, keyword, bottom, fields] = await Promise.all([
+    data.id
+      ? db
+          .select()
+          .from(contentItems)
+          .where(
+            and(
+              eq(contentItems.id, data.id),
+              eq(contentItems.workspaceId, data.workspaceId),
+            ),
+          )
+          .limit(1)
+      : [],
+    data.targetKeyword ? findKeyword(data.workspaceId, data.targetKeyword) : null,
+    nextSortOrder(data.workspaceId, data.status),
+    getCustomFields(data.workspaceId, "content"),
+  ])
 
   if (data.id && !existing[0]) {
     return { ok: false, error: "Blog record not found in this workspace." }
@@ -90,16 +84,13 @@ export async function saveContentItem(
   })
 
   const keywordId = data.targetKeyword
-    ? await ensureTargetKeyword(data.workspaceId, data.targetKeyword)
+    ? await ensureTargetKeyword(data.workspaceId, data.targetKeyword, keyword)
     : null
 
   // A card that changes column lands at the bottom of its new column.
   const sortOrder =
-    existing[0] && existing[0].status === data.status
-      ? existing[0].sortOrder
-      : await nextSortOrder(data.workspaceId, data.status)
+    existing[0] && existing[0].status === data.status ? existing[0].sortOrder : bottom
 
-  const fields = await getCustomFields(data.workspaceId, "content")
   const custom = mergeCustomFormValues(formData, existing[0]?.custom, new Set(fields.map((f) => f.id)))
 
   const values = {
@@ -162,11 +153,16 @@ export async function updateContentItem(
   }
   const { custom, status, publishedAt, targetKeyword, blocked, blockedReason, ...plain } = parsed.data
 
-  const [existing] = await db
-    .select()
-    .from(contentItems)
-    .where(and(eq(contentItems.id, id), eq(contentItems.workspaceId, workspaceId)))
-    .limit(1)
+  const [[existing], keyword, bottom, fields] = await Promise.all([
+    db
+      .select()
+      .from(contentItems)
+      .where(and(eq(contentItems.id, id), eq(contentItems.workspaceId, workspaceId)))
+      .limit(1),
+    targetKeyword ? findKeyword(workspaceId, targetKeyword) : null,
+    status ? nextSortOrder(workspaceId, status) : 0,
+    custom ? getCustomFields(workspaceId, "content") : [],
+  ])
   if (!existing) return { ok: false, error: "This blog is no longer on the board." }
 
   const values: Partial<typeof contentItems.$inferInsert> = { updatedAt: new Date() }
@@ -178,7 +174,7 @@ export async function updateContentItem(
 
   if (targetKeyword !== undefined) {
     values.targetKeyword = targetKeyword || null
-    values.keywordId = targetKeyword ? await ensureTargetKeyword(workspaceId, targetKeyword) : null
+    values.keywordId = targetKeyword ? await ensureTargetKeyword(workspaceId, targetKeyword, keyword) : null
   }
 
   const nextStatus = status ?? (existing.status as ContentStatus)
@@ -193,7 +189,7 @@ export async function updateContentItem(
   if (nextStatus !== existing.status) {
     values.status = nextStatus
     // A card that changes column lands at the bottom of its new column.
-    values.sortOrder = await nextSortOrder(workspaceId, nextStatus)
+    values.sortOrder = bottom
   }
 
   if (blocked !== undefined || blockedReason !== undefined) {
@@ -203,7 +199,6 @@ export async function updateContentItem(
   }
 
   if (custom) {
-    const fields = await getCustomFields(workspaceId, "content")
     const form = new FormData()
     for (const [fieldId, value] of Object.entries(custom)) form.set(`custom:${fieldId}`, value)
     values.custom = mergeCustomFormValues(form, existing.custom, new Set(fields.map((field) => field.id)))
@@ -267,8 +262,9 @@ export async function moveContentItem(input: {
     .limit(1)
   if (!existing) return { ok: false, error: "Blog record not found in this workspace." }
 
+  const changes: BatchStatement[] = []
   if (existing.status !== status) {
-    await db
+    changes.push(db
       .update(contentItems)
       .set({
         status,
@@ -279,12 +275,12 @@ export async function moveContentItem(input: {
         }),
         updatedAt: new Date(),
       })
-      .where(and(eq(contentItems.id, id), eq(contentItems.workspaceId, workspaceId)))
+      .where(and(eq(contentItems.id, id), eq(contentItems.workspaceId, workspaceId))))
   }
 
   // Renumber the whole column so equal sort values can never tie.
   for (const [index, cardId] of orderedIds.entries()) {
-    await db
+    changes.push(db
       .update(contentItems)
       .set({ sortOrder: index + 1 })
       .where(
@@ -293,8 +289,9 @@ export async function moveContentItem(input: {
           eq(contentItems.workspaceId, workspaceId),
           eq(contentItems.status, status),
         ),
-      )
+      ))
   }
+  await runBatch(changes)
 
   revalidateContent()
   return { ok: true, message: `Moved "${existing.title}".` }

@@ -1,5 +1,6 @@
 import { and, asc, count, eq, isNull, lt, or } from "drizzle-orm"
 import { db } from "."
+import { perRequestBy } from "@/server/context"
 import { appUsers, workspaceMembers, workspaces } from "./schema"
 import type { AccessLevel } from "@/lib/access"
 
@@ -37,16 +38,18 @@ export async function isInvited(email: string) {
   return Boolean(row)
 }
 
-/** Workspaces shared with someone, with who shared them. Archived ones are left out. */
-export async function getSharedWorkspaces(email: string) {
-  return db
+/**
+ * Workspaces shared with someone, with who shared them. Archived ones are
+ * left out. Asked once per request.
+ */
+export const getSharedWorkspaces = perRequestBy(async (email: string) =>
+  db
     .select({ workspace: workspaces, member: workspaceMembers, ownerName: appUsers.name })
     .from(workspaceMembers)
     .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
     .innerJoin(appUsers, eq(appUsers.email, workspaces.ownerEmail))
     .where(and(eq(workspaceMembers.email, email.toLowerCase()), isNull(workspaces.archivedAt)))
-    .orderBy(asc(workspaces.name))
-}
+    .orderBy(asc(workspaces.name)))
 
 export async function countMembers(workspaceId: string) {
   const [row] = await db.select({ n: count() }).from(workspaceMembers).where(eq(workspaceMembers.workspaceId, workspaceId))

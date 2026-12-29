@@ -12,3 +12,10 @@ export function serverAction<F extends (...args: never[]) => Promise<unknown>>(n
   }
   return call as unknown as F
 }
+
+/** Nothing is ever saved here, so there is nothing to follow up on. */
+export const onSaved = () => () => {}
+export const justReloaded = () => false
+export async function runQuietly() {
+  return { value: undefined, changed: false }
+}

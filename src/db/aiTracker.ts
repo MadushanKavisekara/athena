@@ -54,8 +54,10 @@ export async function removeTrackedPrompt(workspaceId: string, question: string)
 
 /** Every question on the tracker: the saved list, then any only logged by hand. */
 export async function allQuestions(workspaceId: string) {
-  const tracked = await getTrackedPrompts(workspaceId)
-  const logged = await db.selectDistinct({ prompt: aiCitations.prompt }).from(aiCitations).where(eq(aiCitations.workspaceId, workspaceId))
+  const [tracked, logged] = await Promise.all([
+    getTrackedPrompts(workspaceId),
+    db.selectDistinct({ prompt: aiCitations.prompt }).from(aiCitations).where(eq(aiCitations.workspaceId, workspaceId)),
+  ])
   const seen = new Set(tracked.map((q) => q.toLowerCase()))
   return [...tracked, ...logged.map((r) => r.prompt).filter((q) => !seen.has(q.toLowerCase()) && (seen.add(q.toLowerCase()), true))]
 }

@@ -102,12 +102,17 @@ const listColumns = {
 }
 
 export async function listAuditRuns(workspaceId: string) {
-  await expireStaleRuns(workspaceId)
-  return db
+  const read = () => db
     .select(listColumns)
     .from(auditRuns)
     .where(eq(auditRuns.workspaceId, workspaceId))
     .orderBy(desc(auditRuns.startedAt))
+  const runs = await read()
+  // Look first: a save goes to the main copy of the database, far from most
+  // visitors, and there is almost never a run to end.
+  if (!runs.some((run) => run.status === "running" && run.startedAt <= staleBefore())) return runs
+  await expireStaleRuns(workspaceId)
+  return read()
 }
 
 export async function getAuditRun(workspaceId: string, runId: string) {
@@ -125,8 +130,9 @@ export async function getAuditRunStatus(runId: string) {
   return run ?? null
 }
 
+const staleBefore = () => new Date(Date.now() - STALE_MINUTES * 60_000)
+
 async function expireStaleRuns(workspaceId: string) {
-  const cutoff = new Date(Date.now() - STALE_MINUTES * 60_000)
   await db
     .update(auditRuns)
     .set({
@@ -138,7 +144,7 @@ async function expireStaleRuns(workspaceId: string) {
       and(
         eq(auditRuns.workspaceId, workspaceId),
         eq(auditRuns.status, "running"),
-        lte(auditRuns.startedAt, cutoff),
+        lte(auditRuns.startedAt, staleBefore()),
       ),
     )
 }

@@ -31,6 +31,7 @@
     "test:accounts": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-accounts.ts",
     "test:access": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-access.ts",
     "test:agents": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-agents.ts",
+    "test:page-copies": "DATABASE=memory tsx --import ./scripts/server-cli.mjs scripts/test-page-copies.ts",
     "test:sidebar": "DATABASE=memory tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/test-sidebar.ts",
     "audit:run": "tsx --import ./scripts/server-cli.mjs --env-file-if-exists=.env.local scripts/audit-run.ts",
     "test:audit": "tsx --import ./scripts/server-cli.mjs scripts/test-audit.ts",

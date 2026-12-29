@@ -8,6 +8,9 @@ import {
   useRouter as useTanstackRouter,
 } from "@tanstack/react-router"
 
+import { dropCopies } from "@/lib/pageCopies"
+import { justReloaded } from "@/lib/rpc/client"
+
 /** Moves around the app from a button or effect. */
 export function useRouter() {
   const router = useTanstackRouter()
@@ -20,7 +23,11 @@ export function useRouter() {
     replace: (href: string, options?: { scroll?: boolean }) =>
       go({ href, replace: true, resetScroll: options?.scroll }),
     /** Reloads the current page's data. */
-    refresh: () => router.invalidate({ sync: true }),
+    refresh: async () => {
+      if (justReloaded()) return
+      await dropCopies()
+      await router.invalidate({ sync: true })
+    },
     back: () => router.history.back(),
     forward: () => router.history.forward(),
     prefetch: (href: string) => { void router.preloadRoute({ href } as NavigateOptions).catch(() => {}) },

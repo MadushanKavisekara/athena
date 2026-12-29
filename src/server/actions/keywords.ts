@@ -4,7 +4,8 @@ import { requireUser, requirePageAccess } from "@/lib/auth/access"
 import { revalidatePath } from "@/server/request"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { db, inList } from "@/db"
-import { fillRankingsFromSearchConsole, upsertManualKeywordPosition } from "@/db/keywordPositions"
+import { bulkInsert, runBatch } from "@/db/bulk"
+import { fillRankingsLater, upsertManualKeywordPosition } from "@/db/keywordPositions"
 import { nextSortOrder } from "@/db/outcomes"
 import {
   contentItems,
@@ -59,7 +60,7 @@ export async function saveKeywordPosition(
       eq(keywords.workspaceId, workspaceId), eq(keywords.keyword, keyword),
     )).limit(1)
     entry = created
-    if (created) await fillRankingsFromSearchConsole(workspaceId, { keywordIds: [created.id] })
+    if (created) fillRankingsLater(workspaceId, [created.id])
   } else if (targetUrl || volume !== "" || difficulty !== "") {
     await db.update(keywords).set({
       targetUrl: targetUrl || entry.targetUrl,
@@ -79,15 +80,6 @@ export async function saveKeywordPosition(
 function revalidateTargets() {
   revalidatePath("/keywords", "layout")
   revalidatePath("/content")
-}
-
-async function workspaceExists(workspaceId: string) {
-  const [workspace] = await db
-    .select({ id: workspaces.id })
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId))
-    .limit(1)
-  return Boolean(workspace)
 }
 
 function plural(n: number, word: string) {
@@ -112,9 +104,6 @@ export async function addTargetKeywords(
   }
   await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/keywords", "edit")
   const { workspaceId, keywords: list, priority, cluster, intent } = parsed.data
-  if (!(await workspaceExists(workspaceId))) {
-    return { ok: false, error: "Workspace not found." }
-  }
 
   const existing = await db
     .select()
@@ -132,13 +121,14 @@ export async function addTargetKeywords(
 
   let added = 0
   let alreadyTargets = 0
-  const created: string[] = []
+  const created: (typeof keywords.$inferInsert)[] = []
+  const updates = []
   for (const keyword of list) {
     const found = byText.get(keyword.toLowerCase())
     if (found) {
       if (found.isTarget) alreadyTargets++
       else added++
-      await db
+      updates.push(db
         .update(keywords)
         .set({
           isTarget: true,
@@ -146,12 +136,11 @@ export async function addTargetKeywords(
           cluster: found.cluster ?? cluster ?? null,
           intent: found.intent ?? (intent || null),
         })
-        .where(eq(keywords.id, found.id))
+        .where(eq(keywords.id, found.id)))
       continue
     }
-    const id = `kw_${crypto.randomUUID()}`
-    await db.insert(keywords).values({
-      id,
+    created.push({
+      id: `kw_${crypto.randomUUID()}`,
       workspaceId,
       keyword,
       isTarget: true,
@@ -159,10 +148,11 @@ export async function addTargetKeywords(
       cluster: cluster ?? null,
       intent: intent || null,
     })
-    created.push(id)
     added++
   }
-  await fillRankingsFromSearchConsole(workspaceId, { keywordIds: created })
+  // One trip to the database, however long the list.
+  await runBatch([...updates, ...bulkInsert(keywords, created)])
+  fillRankingsLater(workspaceId, created.map((k) => k.id))
 
   revalidateTargets()
   const parts = [`Added ${plural(added, "keyword")}.`]
@@ -199,55 +189,55 @@ export async function updateTargetKeyword(
   await requirePageAccess(String(formData.get("workspaceId") ?? ""), "/keywords", "edit")
   const data = parsed.data
 
-  const [entry] = await db
-    .select()
-    .from(keywords)
-    .where(and(eq(keywords.id, data.id), eq(keywords.workspaceId, data.workspaceId)))
-    .limit(1)
-  if (!entry) return { ok: false, error: "Keyword not found in this workspace." }
-
   const keyword = data.keyword.replace(/\s+/g, " ")
-  if (keyword.toLowerCase() !== entry.keyword.toLowerCase()) {
-    const [clash] = await db
+  const [[entry], [clash], fields] = await Promise.all([
+    db
+      .select()
+      .from(keywords)
+      .where(and(eq(keywords.id, data.id), eq(keywords.workspaceId, data.workspaceId)))
+      .limit(1),
+    db
       .select({ id: keywords.id })
       .from(keywords)
       .where(
         and(
           eq(keywords.workspaceId, data.workspaceId),
+          ne(keywords.id, data.id),
           sql`lower(${keywords.keyword}) = ${keyword.toLowerCase()}`,
         ),
       )
-      .limit(1)
-    if (clash) return { ok: false, error: `"${keyword}" is already on your list.` }
-  }
+      .limit(1),
+    getCustomFields(data.workspaceId, "keyword"),
+  ])
+  if (!entry) return { ok: false, error: "Keyword not found in this workspace." }
+  const renamed = keyword.toLowerCase() !== entry.keyword.toLowerCase()
+  if (renamed && clash) return { ok: false, error: `"${keyword}" is already on your list.` }
 
-  const fields = await getCustomFields(data.workspaceId, "keyword")
   const custom = mergeCustomFormValues(formData, entry.custom, new Set(fields.map((f) => f.id)))
 
-  await db
-    .update(keywords)
-    .set({
-      keyword,
-      priority: data.priority,
-      cluster: data.cluster ?? null,
-      intent: data.intent || null,
-      volume: data.volume === "" || data.volume == null ? null : data.volume,
-      difficulty:
-        data.difficulty === "" || data.difficulty == null ? null : data.difficulty,
-      targetUrl: data.targetUrl || null,
-      notes: data.notes ?? null,
-      custom,
-    })
-    .where(eq(keywords.id, entry.id))
-
-  // Cards show the keyword text, so keep them in step with a rename.
-  await db
-    .update(contentItems)
-    .set({ targetKeyword: keyword })
-    .where(eq(contentItems.keywordId, entry.id))
-  if (keyword.toLowerCase() !== entry.keyword.toLowerCase()) {
-    await fillRankingsFromSearchConsole(data.workspaceId, { keywordIds: [entry.id] })
-  }
+  await runBatch([
+    db
+      .update(keywords)
+      .set({
+        keyword,
+        priority: data.priority,
+        cluster: data.cluster ?? null,
+        intent: data.intent || null,
+        volume: data.volume === "" || data.volume == null ? null : data.volume,
+        difficulty:
+          data.difficulty === "" || data.difficulty == null ? null : data.difficulty,
+        targetUrl: data.targetUrl || null,
+        notes: data.notes ?? null,
+        custom,
+      })
+      .where(eq(keywords.id, entry.id)),
+    // Cards show the keyword text, so keep them in step with a rename.
+    db
+      .update(contentItems)
+      .set({ targetKeyword: keyword })
+      .where(eq(contentItems.keywordId, entry.id)),
+  ])
+  if (renamed) fillRankingsLater(data.workspaceId, [entry.id])
 
   revalidateTargets()
   return { ok: true, message: `Saved "${keyword}".` }
@@ -263,31 +253,28 @@ export async function removeTargetKeyword(
 ): Promise<ActionResult> {
   await requireUser()
   await requirePageAccess(workspaceId, "/keywords", "edit")
-  const [entry] = await db
-    .select()
-    .from(keywords)
-    .where(and(eq(keywords.id, id), eq(keywords.workspaceId, workspaceId)))
-    .limit(1)
+  const [[entry], [ranked]] = await Promise.all([
+    db
+      .select()
+      .from(keywords)
+      .where(and(eq(keywords.id, id), eq(keywords.workspaceId, workspaceId)))
+      .limit(1),
+    // Positions filled in from Search Console come back on their own, so only
+    // ones that were entered or imported keep the keyword on the Rankings tab.
+    db
+      .select({ id: keywordRankings.id })
+      .from(keywordRankings)
+      .where(and(eq(keywordRankings.keywordId, id), ne(keywordRankings.source, "gsc")))
+      .limit(1),
+  ])
   if (!entry) return { ok: false, error: "Keyword not found in this workspace." }
 
-  // Positions filled in from Search Console come back on their own, so only
-  // ones that were entered or imported keep the keyword on the Rankings tab.
-  const [ranked] = await db
-    .select({ id: keywordRankings.id })
-    .from(keywordRankings)
-    .where(and(eq(keywordRankings.keywordId, id), ne(keywordRankings.source, "gsc")))
-    .limit(1)
-
-  await db
-    .update(contentItems)
-    .set({ keywordId: null })
-    .where(eq(contentItems.keywordId, id))
-
-  if (ranked) {
-    await db.update(keywords).set({ isTarget: false }).where(eq(keywords.id, id))
-  } else {
-    await db.delete(keywords).where(eq(keywords.id, id))
-  }
+  await runBatch([
+    db.update(contentItems).set({ keywordId: null }).where(eq(contentItems.keywordId, id)),
+    ranked
+      ? db.update(keywords).set({ isTarget: false }).where(eq(keywords.id, id))
+      : db.delete(keywords).where(eq(keywords.id, id)),
+  ])
 
   revalidateTargets()
   return { ok: true, message: `Removed "${entry.keyword}".` }
@@ -300,11 +287,14 @@ export async function createBriefFromKeyword(
 ): Promise<ActionResult> {
   await requireUser()
   await requirePageAccess(workspaceId, ["/keywords", "/content"], "edit")
-  const [entry] = await db
-    .select()
-    .from(keywords)
-    .where(and(eq(keywords.id, id), eq(keywords.workspaceId, workspaceId)))
-    .limit(1)
+  const [[entry], sortOrder] = await Promise.all([
+    db
+      .select()
+      .from(keywords)
+      .where(and(eq(keywords.id, id), eq(keywords.workspaceId, workspaceId)))
+      .limit(1),
+    nextSortOrder(workspaceId, "planned"),
+  ])
   if (!entry) return { ok: false, error: "Keyword not found in this workspace." }
 
   const title = entry.keyword.charAt(0).toUpperCase() + entry.keyword.slice(1)
@@ -317,7 +307,7 @@ export async function createBriefFromKeyword(
     targetUrl: entry.targetUrl,
     status: "planned",
     kind: entry.targetUrl ? "refresh" : "new",
-    sortOrder: await nextSortOrder(workspaceId, "planned"),
+    sortOrder,
     createdAt: new Date(),
     updatedAt: new Date(),
   })

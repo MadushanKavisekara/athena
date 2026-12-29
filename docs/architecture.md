@@ -113,6 +113,34 @@ rules are explicit. See
 [Google's channel definition](https://support.google.com/analytics/answer/9756891?hl=en)
 for GA4's separate rules. The AI Search page explains the limitation.
 
+## Opening pages quickly
+
+Visitors can be far from the database, so Athena shows what the browser
+already has and checks it with the server at the same time.
+
+- **Opening an address.** The service worker (`public/sw.js`) answers with the
+  HTML it kept last time and asks the server for the current one. The page
+  then reloads its data (`startPageCopies()` in `src/lib/pageCopies.ts`).
+- **Moving between pages.** The sidebar loads the other pages' data ahead.
+  `fetchPageData()` answers a loader from its copy, asks the server in the
+  background and reloads the page's data if the answer changed. Data is kept
+  per website, so switching back to one is quick too.
+- **Built files** keep the same content under the same name forever
+  (`public/_headers`), so browsers never ask for them twice.
+
+Copies live in the browser's Cache Storage for three days at most. All of them
+are removed by any save, signing out, the sign-in page, connecting an account,
+a sign-in that ended, a different person, and a new version of Athena. The
+server decides what may be kept: `markCopy()` in `src/server/gate.ts` marks
+successful pages and page data of a signed-in person with the build and an
+unreadable form of their email. Share links, agents, saves and sign-in steps
+are never kept. Access is still checked on the server for every request; a
+person who loses access may see the copy they had for the moment until the
+server answers. `pnpm test:page-copies` covers these rules.
+
+If the worker ever has to go, publish a `public/sw.js` that calls
+`self.registration.unregister()`: browsers check that file on every visit.
+
 ## Filtered search performance
 
 Organic Search reads filtered Google reports through the Search Console API
@@ -249,6 +277,7 @@ src/
     constants.ts       channels, metrics, sources, AI referrer patterns
     dataSources.ts     connectable sources, drives setup and Settings, Integrations
     searchDetail.ts    search terms and pages, asked of Google and Bing
+    pageCopies.ts      the browser's copies of pages and their data
     browserCache.ts    the browser's copy of search detail for the day
     audit/             site audit crawler, rules and scoring
     indexing/          URL Inspection runs

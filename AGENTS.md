@@ -167,6 +167,21 @@ for a sign-in.
   `src/server/actions/searchDetail.ts`. The browser keeps a copy in IndexedDB
   until the end of the UTC day (`useBrowserCached()` in
   `src/lib/browserCache.ts`), and signing out clears it.
+- Pages open from the browser's own copies, then bring themselves up to date.
+  `src/lib/pageCopies.ts` (every server function call goes through its
+  `fetchPageData()`) keeps page data, and the service worker `public/sw.js`
+  keeps the HTML. The gate marks what may be kept (`X-Athena-Copy`: this
+  build and person). Every save drops all copies, so never save outside
+  `src/server/actions` without calling `useRouter().refresh()` afterwards. A
+  loader answer that went wrong but isn't an error sets
+  `requestState().copyable = false`. Off under `pnpm dev`; try it on a build.
+  See [docs/architecture.md](docs/architecture.md#opening-pages-quickly).
+- Every database question is a trip of its own (often 50 ms or more), so ask
+  side by side with `Promise.all()` and use a subquery rather than waiting for
+  an id. The person, their workspaces and shared ones are already being looked
+  up when a loader starts (`lookUp()` in `src/server/gate.ts`). Never write
+  while loading a page unless a read showed it is needed.
+- Tables that can hold hundreds of rows draw with `useGrowingList()`.
 - Per-minute request limits use the Workers Rate Limiting bindings
   (`RATE_20` to `RATE_300`) in `src/lib/requestLimits.ts`, with no database
   trip. Longer windows (sign-in attempts, uploads, jobs) use the

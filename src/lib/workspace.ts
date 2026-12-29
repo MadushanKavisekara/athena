@@ -1,6 +1,6 @@
 import { cookies } from "@/server/request"
 import { perRequest } from "@/server/context"
-import { getWorkspaces } from "@/db/queries"
+import { getOwnWorkspaces } from "@/db/queries"
 import { getSharedWorkspaces } from "@/db/members"
 import type { Workspace } from "@/db/schema"
 import { canOpen, OWNER_ACCESS, type Access } from "@/lib/access"
@@ -46,7 +46,7 @@ export const getOpenWorkspace = perRequest(async (): Promise<{
   // Cookies first: it marks the page as per-request before any query runs,
   // so the build never tries to prerender it against the database.
   const slug = (await cookies()).get(WORKSPACE_COOKIE)?.value
-  const [everything, sharedRows, preview] = await Promise.all([getWorkspaces(), getSharedWorkspaces(user.email), readPreview()])
+  const [everything, sharedRows, preview] = await Promise.all([getOwnWorkspaces(user.email), getSharedWorkspaces(user.email), readPreview()])
   const all = everything.filter((w) => !w.archivedAt)
   const archived = everything.filter((w) => w.archivedAt)
   const shared = sharedRows.map(({ workspace, member, ownerName }): SharedWorkspace => ({
