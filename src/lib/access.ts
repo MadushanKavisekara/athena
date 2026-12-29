@@ -59,7 +59,7 @@ export function allowedGroups(groups: NavGroup[], access: Access): NavGroup[] {
 }
 
 /** Settings that belong to the person rather than to a workspace. */
-const OWN_SETTINGS = ["/settings/profile", "/settings/workspaces", "/settings/people"]
+const OWN_SETTINGS = ["/settings/profile", "/settings/workspaces", "/settings/agents", "/settings/people"]
 
 /** What a link to an address should be for this person: a link, its content alone, or nothing. */
 export function canFollow(access: Access, href: string): "link" | "plain" | "hidden" {

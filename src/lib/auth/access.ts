@@ -1,4 +1,5 @@
 import { canEdit, canOpen, OWNER_ACCESS, type Access, type AccessLevel } from "@/lib/access"
+import { requestState } from "@/server/context"
 import { currentUser } from "./users"
 
 /** Check at the entry point, even when the proxy has already checked sign-in. */
@@ -8,7 +9,13 @@ export async function requireUser() {
   return user
 }
 
+/** Settings, connections and people are for the person, never an agent acting for them. */
+function refuseAgents() {
+  if (requestState()?.agent) throw new Error("AI agents can't do this.")
+}
+
 export async function requireOwner() {
+  refuseAgents()
   const user = await requireUser()
   if (user.role !== "owner") throw new Error("Only the installation owner can do this.")
   return user
@@ -23,6 +30,7 @@ export class EditError extends Error {}
  * A workspace id from a cookie, URL or form is never proof of ownership.
  */
 export async function requireWorkspaceAccess(workspaceId: string) {
+  refuseAgents()
   const user = await requireUser()
   const { db } = await import("@/db")
   const { workspaces } = await import("@/db/schema")
@@ -48,7 +56,9 @@ export async function requirePageAccess(workspaceId: string, page: string | stri
   const { getMember } = await import("@/db/members")
   const { readPreview } = await import("./preview")
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
-  if (!workspace) throw new Error("Workspace not found.")
+  const agent = requestState()?.agent
+  if (!workspace || (agent?.workspaceIds && !agent.workspaceIds.includes(workspaceId))) throw new Error("Workspace not found.")
+  if (agent && level === "edit" && agent.level !== "edit") throw new EditError("This agent can look at the website but not change it.")
 
   let access: Access
   let previewing = false

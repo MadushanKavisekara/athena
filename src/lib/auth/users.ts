@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { and, asc, eq, ne } from "drizzle-orm"
 import { cookies, headers } from "@/server/request"
-import { perRequest } from "@/server/context"
+import { perRequest, requestState } from "@/server/context"
 import { db } from "@/db"
 import { runBatch } from "@/db/bulk"
 import { appUsers, betaWaitlist, userAvatars } from "@/db/schema"
@@ -96,6 +96,9 @@ export async function getAvatar(id: string, viewer?: { email: string; role: stri
  * in. Cached per request, so the layout and the page share one lookup.
  */
 export const currentUser = perRequest(async () => {
+  // An AI agent's key names the person. Cookies play no part in its requests.
+  const agent = requestState()?.agent
+  if (agent) return getUser(agent.email)
   const devEmail = devBypassEmail((await headers()).get("host"))
   if (devEmail) return getUser(devEmail)
   const session = readSession((await cookies()).get(SESSION_COOKIE)?.value)

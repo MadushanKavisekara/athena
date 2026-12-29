@@ -8,6 +8,28 @@ import { consumeRequestLimit, REQUEST_LIMITS, requestClient, requestLimitRespons
 /** Public entry points: sign-in, beta waitlist and the morning schedule (with its own secret). */
 export const PUBLIC_PATHS = new Set(["/login", "/api/auth/login/start", "/api/auth/login/callback", "/api/cron/sync", "/api/cron/job", "/waitlist", "/api/waitlist"])
 
+/**
+ * Addresses AI agents use. They carry their own keys (src/server/agents), so
+ * the browser's sign-in is never read here. /oauth/authorize isn't one of
+ * them: a signed-in person approves the agent there.
+ */
+const AGENT_PATHS = new Set(["/mcp", "/oauth/register", "/oauth/token", "/oauth/revoke", "/.well-known/oauth-authorization-server"])
+
+export function isAgentPath(address: string) {
+  // People paste the address with a slash on the end too.
+  const pathname = address === "/" ? address : address.replace(/\/$/, "")
+  return AGENT_PATHS.has(pathname) || pathname === "/.well-known/oauth-protected-resource" || pathname.startsWith("/.well-known/oauth-protected-resource/")
+}
+
+/** Agents run on secure sites or on the person's own computer. Any other page has no business asking. */
+function agentOriginAllowed(origin: string | null) {
+  if (origin === null) return true
+  try {
+    const url = new URL(origin)
+    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+  } catch { return false }
+}
+
 /** Pages only the installation owner may open. */
 const OWNER_PAGES = ["/settings/people"]
 
@@ -86,6 +108,11 @@ export async function guardRequest(request: Request, { serverFn, nonce, next }: 
   }
   if (pathname === "/privacy" && process.env.PRIVACY_URL) return finish(Response.redirect(process.env.PRIVACY_URL, 307))
   if (pathname === "/terms" && process.env.TERMS_URL) return finish(Response.redirect(process.env.TERMS_URL, 307))
+
+  if (isAgentPath(pathname) && !serverFn) {
+    if (!agentOriginAllowed(request.headers.get("origin"))) return finish(Response.json({ error: "This page can't connect to Athena." }, { status: 403 }))
+    return finish(await next())
+  }
 
   if ((pathname.startsWith("/api/") || serverFn) && request.headers.has("origin") && !isSameOrigin(request)) {
     return finish(Response.json({ error: "Use this installation's address." }, { status: 403 }))

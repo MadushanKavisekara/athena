@@ -47,6 +47,9 @@ copy on Cloudflare (Workers Paid, $5 a month). Each website gets a private works
   their visits, and the bookings, orders, sales, calls, sign-ups or leads your
   website is there for.
 - Add notes to the charts to explain changes.
+- Connect Claude, ChatGPT, Cursor and other AI agents, and ask them about your
+  numbers. You choose which websites each one sees and whether it can add
+  keywords, blog ideas and notes. See [AI agents](docs/ai-agents.md).
 - Invite people to a website, choose which pages they see and whether they can
   edit, or share a read-only Overview link.
 
@@ -81,6 +84,7 @@ at http://localhost:3200. See the [demo guide](docs/demo.md).
 
 - [Local development](docs/development.md): setup, migrations, commands and tests.
 - [Data integrations](docs/integrations.md): Google, PostHog, Bing and DataForSEO connections.
+- [AI agents](docs/ai-agents.md): the MCP server, its tools and how agents sign in.
 - [Deployment](docs/deployment.md): Cloudflare Workers, D1, the morning jobs and production settings.
 - [Architecture](docs/architecture.md): the data model and repository layout.
 - [Self-hosting](docs/self-hosting.md): run your own copy from scratch.

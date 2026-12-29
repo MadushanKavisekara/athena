@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as MainRouteImport } from './routes/_main'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as WaitlistRouteImport } from './routes/waitlist'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
 import { Route as MainIndexRouteImport } from './routes/_main/index'
 import { Route as MainAiSearchRouteImport } from './routes/_main/ai-search'
 import { Route as MainAnnotationsRouteImport } from './routes/_main/annotations'
@@ -27,7 +29,12 @@ import { Route as MainResultsRouteImport } from './routes/_main/results'
 import { Route as MainSettingsRouteImport } from './routes/_main/settings'
 import { Route as MainVisitorsRouteImport } from './routes/_main/visitors'
 import { Route as ApiWaitlistRouteImport } from './routes/api/waitlist'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
+import { Route as OauthRegisterRouteImport } from './routes/oauth/register'
+import { Route as OauthRevokeRouteImport } from './routes/oauth/revoke'
+import { Route as OauthTokenRouteImport } from './routes/oauth/token'
 import { Route as ShareTokenRouteImport } from './routes/share.$token'
+import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource.$'
 import { Route as MainAuditsIndexRouteImport } from './routes/_main/audits/index'
 import { Route as MainDataIndexRouteImport } from './routes/_main/data/index'
 import { Route as MainDataGoogleRouteImport } from './routes/_main/data/google'
@@ -41,6 +48,7 @@ import { Route as MainResearchKeywordsRouteImport } from './routes/_main/researc
 import { Route as MainResearchSavedRouteImport } from './routes/_main/research/saved'
 import { Route as MainResearchSerpRouteImport } from './routes/_main/research/serp'
 import { Route as MainSettingsIndexRouteImport } from './routes/_main/settings/index'
+import { Route as MainSettingsAgentsRouteImport } from './routes/_main/settings/agents'
 import { Route as MainSettingsAiRouteImport } from './routes/_main/settings/ai'
 import { Route as MainSettingsDataRouteImport } from './routes/_main/settings/data'
 import { Route as MainSettingsPeopleRouteImport } from './routes/_main/settings/people'
@@ -73,6 +81,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WaitlistRoute = WaitlistRouteImport.update({
   id: '/waitlist',
   path: '/waitlist',
@@ -83,6 +96,12 @@ const WelcomeRoute = WelcomeRouteImport.update({
   path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerRoute =
+  DotwellKnownOauthAuthorizationServerRouteImport.update({
+    id: '/.well-known/oauth-authorization-server',
+    path: '/.well-known/oauth-authorization-server',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MainIndexRoute = MainIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -153,11 +172,37 @@ const ApiWaitlistRoute = ApiWaitlistRouteImport.update({
   path: '/api/waitlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthRegisterRoute = OauthRegisterRouteImport.update({
+  id: '/oauth/register',
+  path: '/oauth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthRevokeRoute = OauthRevokeRouteImport.update({
+  id: '/oauth/revoke',
+  path: '/oauth/revoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthTokenRoute = OauthTokenRouteImport.update({
+  id: '/oauth/token',
+  path: '/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShareTokenRoute = ShareTokenRouteImport.update({
   id: '/share/$token',
   path: '/share/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthProtectedResourceSplatRoute =
+  DotwellKnownOauthProtectedResourceSplatRouteImport.update({
+    id: '/.well-known/oauth-protected-resource/$',
+    path: '/.well-known/oauth-protected-resource/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MainAuditsIndexRoute = MainAuditsIndexRouteImport.update({
   id: '/audits/',
   path: '/audits/',
@@ -222,6 +267,11 @@ const MainResearchSerpRoute = MainResearchSerpRouteImport.update({
 const MainSettingsIndexRoute = MainSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => MainSettingsRoute,
+} as any)
+const MainSettingsAgentsRoute = MainSettingsAgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
   getParentRoute: () => MainSettingsRoute,
 } as any)
 const MainSettingsAiRoute = MainSettingsAiRouteImport.update({
@@ -343,8 +393,10 @@ const MainAuditsRunIdPagesPageIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof MainIndexRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/waitlist': typeof WaitlistRoute
   '/welcome': typeof WelcomeRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/ai-search': typeof MainAiSearchRoute
   '/annotations': typeof MainAnnotationsRoute
   '/backlinks': typeof MainBacklinksRoute
@@ -358,7 +410,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof MainSettingsRouteWithChildren
   '/visitors': typeof MainVisitorsRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/register': typeof OauthRegisterRoute
+  '/oauth/revoke': typeof OauthRevokeRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/share/$token': typeof ShareTokenRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/data/google': typeof MainDataGoogleRoute
   '/keywords/rankings': typeof MainKeywordsRankingsRoute
   '/research/ai-visibility': typeof MainResearchAiVisibilityRoute
@@ -367,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/research/keywords': typeof MainResearchKeywordsRoute
   '/research/saved': typeof MainResearchSavedRoute
   '/research/serp': typeof MainResearchSerpRoute
+  '/settings/agents': typeof MainSettingsAgentsRoute
   '/settings/ai': typeof MainSettingsAiRoute
   '/settings/data': typeof MainSettingsDataRoute
   '/settings/people': typeof MainSettingsPeopleRoute
@@ -397,8 +455,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/waitlist': typeof WaitlistRoute
   '/welcome': typeof WelcomeRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/ai-search': typeof MainAiSearchRoute
   '/annotations': typeof MainAnnotationsRoute
   '/backlinks': typeof MainBacklinksRoute
@@ -411,8 +471,13 @@ export interface FileRoutesByTo {
   '/results': typeof MainResultsRoute
   '/visitors': typeof MainVisitorsRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/register': typeof OauthRegisterRoute
+  '/oauth/revoke': typeof OauthRevokeRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/share/$token': typeof ShareTokenRoute
   '/': typeof MainIndexRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/data/google': typeof MainDataGoogleRoute
   '/keywords/rankings': typeof MainKeywordsRankingsRoute
   '/research/ai-visibility': typeof MainResearchAiVisibilityRoute
@@ -421,6 +486,7 @@ export interface FileRoutesByTo {
   '/research/keywords': typeof MainResearchKeywordsRoute
   '/research/saved': typeof MainResearchSavedRoute
   '/research/serp': typeof MainResearchSerpRoute
+  '/settings/agents': typeof MainSettingsAgentsRoute
   '/settings/ai': typeof MainSettingsAiRoute
   '/settings/data': typeof MainSettingsDataRoute
   '/settings/people': typeof MainSettingsPeopleRoute
@@ -453,8 +519,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_main': typeof MainRouteWithChildren
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/waitlist': typeof WaitlistRoute
   '/welcome': typeof WelcomeRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/_main/ai-search': typeof MainAiSearchRoute
   '/_main/annotations': typeof MainAnnotationsRoute
   '/_main/backlinks': typeof MainBacklinksRoute
@@ -468,8 +536,13 @@ export interface FileRoutesById {
   '/_main/settings': typeof MainSettingsRouteWithChildren
   '/_main/visitors': typeof MainVisitorsRoute
   '/api/waitlist': typeof ApiWaitlistRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/register': typeof OauthRegisterRoute
+  '/oauth/revoke': typeof OauthRevokeRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/share/$token': typeof ShareTokenRoute
   '/_main/': typeof MainIndexRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_main/data/google': typeof MainDataGoogleRoute
   '/_main/keywords/rankings': typeof MainKeywordsRankingsRoute
   '/_main/research/ai-visibility': typeof MainResearchAiVisibilityRoute
@@ -478,6 +551,7 @@ export interface FileRoutesById {
   '/_main/research/keywords': typeof MainResearchKeywordsRoute
   '/_main/research/saved': typeof MainResearchSavedRoute
   '/_main/research/serp': typeof MainResearchSerpRoute
+  '/_main/settings/agents': typeof MainSettingsAgentsRoute
   '/_main/settings/ai': typeof MainSettingsAiRoute
   '/_main/settings/data': typeof MainSettingsDataRoute
   '/_main/settings/people': typeof MainSettingsPeopleRoute
@@ -511,8 +585,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/mcp'
     | '/waitlist'
     | '/welcome'
+    | '/.well-known/oauth-authorization-server'
     | '/ai-search'
     | '/annotations'
     | '/backlinks'
@@ -526,7 +602,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/visitors'
     | '/api/waitlist'
+    | '/oauth/authorize'
+    | '/oauth/register'
+    | '/oauth/revoke'
+    | '/oauth/token'
     | '/share/$token'
+    | '/.well-known/oauth-protected-resource/$'
     | '/data/google'
     | '/keywords/rankings'
     | '/research/ai-visibility'
@@ -535,6 +616,7 @@ export interface FileRouteTypes {
     | '/research/keywords'
     | '/research/saved'
     | '/research/serp'
+    | '/settings/agents'
     | '/settings/ai'
     | '/settings/data'
     | '/settings/people'
@@ -565,8 +647,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/mcp'
     | '/waitlist'
     | '/welcome'
+    | '/.well-known/oauth-authorization-server'
     | '/ai-search'
     | '/annotations'
     | '/backlinks'
@@ -579,8 +663,13 @@ export interface FileRouteTypes {
     | '/results'
     | '/visitors'
     | '/api/waitlist'
+    | '/oauth/authorize'
+    | '/oauth/register'
+    | '/oauth/revoke'
+    | '/oauth/token'
     | '/share/$token'
     | '/'
+    | '/.well-known/oauth-protected-resource/$'
     | '/data/google'
     | '/keywords/rankings'
     | '/research/ai-visibility'
@@ -589,6 +678,7 @@ export interface FileRouteTypes {
     | '/research/keywords'
     | '/research/saved'
     | '/research/serp'
+    | '/settings/agents'
     | '/settings/ai'
     | '/settings/data'
     | '/settings/people'
@@ -620,8 +710,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_main'
     | '/login'
+    | '/mcp'
     | '/waitlist'
     | '/welcome'
+    | '/.well-known/oauth-authorization-server'
     | '/_main/ai-search'
     | '/_main/annotations'
     | '/_main/backlinks'
@@ -635,8 +727,13 @@ export interface FileRouteTypes {
     | '/_main/settings'
     | '/_main/visitors'
     | '/api/waitlist'
+    | '/oauth/authorize'
+    | '/oauth/register'
+    | '/oauth/revoke'
+    | '/oauth/token'
     | '/share/$token'
     | '/_main/'
+    | '/.well-known/oauth-protected-resource/$'
     | '/_main/data/google'
     | '/_main/keywords/rankings'
     | '/_main/research/ai-visibility'
@@ -645,6 +742,7 @@ export interface FileRouteTypes {
     | '/_main/research/keywords'
     | '/_main/research/saved'
     | '/_main/research/serp'
+    | '/_main/settings/agents'
     | '/_main/settings/ai'
     | '/_main/settings/data'
     | '/_main/settings/people'
@@ -677,10 +775,17 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   MainRoute: typeof MainRouteWithChildren
   LoginRoute: typeof LoginRoute
+  McpRoute: typeof McpRoute
   WaitlistRoute: typeof WaitlistRoute
   WelcomeRoute: typeof WelcomeRoute
+  DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   ApiWaitlistRoute: typeof ApiWaitlistRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OauthRegisterRoute: typeof OauthRegisterRoute
+  OauthRevokeRoute: typeof OauthRevokeRoute
+  OauthTokenRoute: typeof OauthTokenRoute
   ShareTokenRoute: typeof ShareTokenRoute
+  DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
   ApiAvatarIdRoute: typeof ApiAvatarIdRoute
   ApiCronJobRoute: typeof ApiCronJobRoute
@@ -708,6 +813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/waitlist': {
       id: '/waitlist'
       path: '/waitlist'
@@ -720,6 +832,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-authorization-server': {
+      id: '/.well-known/oauth-authorization-server'
+      path: '/.well-known/oauth-authorization-server'
+      fullPath: '/.well-known/oauth-authorization-server'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_main/': {
@@ -820,11 +939,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWaitlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/register': {
+      id: '/oauth/register'
+      path: '/oauth/register'
+      fullPath: '/oauth/register'
+      preLoaderRoute: typeof OauthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/revoke': {
+      id: '/oauth/revoke'
+      path: '/oauth/revoke'
+      fullPath: '/oauth/revoke'
+      preLoaderRoute: typeof OauthRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/token': {
+      id: '/oauth/token'
+      path: '/oauth/token'
+      fullPath: '/oauth/token'
+      preLoaderRoute: typeof OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/share/$token': {
       id: '/share/$token'
       path: '/share/$token'
       fullPath: '/share/$token'
       preLoaderRoute: typeof ShareTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource/$': {
+      id: '/.well-known/oauth-protected-resource/$'
+      path: '/.well-known/oauth-protected-resource/$'
+      fullPath: '/.well-known/oauth-protected-resource/$'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_main/audits/': {
@@ -916,6 +1070,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/settings/'
       preLoaderRoute: typeof MainSettingsIndexRouteImport
+      parentRoute: typeof MainSettingsRoute
+    }
+    '/_main/settings/agents': {
+      id: '/_main/settings/agents'
+      path: '/agents'
+      fullPath: '/settings/agents'
+      preLoaderRoute: typeof MainSettingsAgentsRouteImport
       parentRoute: typeof MainSettingsRoute
     }
     '/_main/settings/ai': {
@@ -1076,6 +1237,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface MainSettingsRouteChildren {
+  MainSettingsAgentsRoute: typeof MainSettingsAgentsRoute
   MainSettingsAiRoute: typeof MainSettingsAiRoute
   MainSettingsDataRoute: typeof MainSettingsDataRoute
   MainSettingsPeopleRoute: typeof MainSettingsPeopleRoute
@@ -1091,6 +1253,7 @@ interface MainSettingsRouteChildren {
 }
 
 const MainSettingsRouteChildren: MainSettingsRouteChildren = {
+  MainSettingsAgentsRoute: MainSettingsAgentsRoute,
   MainSettingsAiRoute: MainSettingsAiRoute,
   MainSettingsDataRoute: MainSettingsDataRoute,
   MainSettingsPeopleRoute: MainSettingsPeopleRoute,
@@ -1174,10 +1337,19 @@ const MainRouteWithChildren = MainRoute._addFileChildren(MainRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   MainRoute: MainRouteWithChildren,
   LoginRoute: LoginRoute,
+  McpRoute: McpRoute,
   WaitlistRoute: WaitlistRoute,
   WelcomeRoute: WelcomeRoute,
+  DotwellKnownOauthAuthorizationServerRoute:
+    DotwellKnownOauthAuthorizationServerRoute,
   ApiWaitlistRoute: ApiWaitlistRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OauthRegisterRoute: OauthRegisterRoute,
+  OauthRevokeRoute: OauthRevokeRoute,
+  OauthTokenRoute: OauthTokenRoute,
   ShareTokenRoute: ShareTokenRoute,
+  DotwellKnownOauthProtectedResourceSplatRoute:
+    DotwellKnownOauthProtectedResourceSplatRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
   ApiAvatarIdRoute: ApiAvatarIdRoute,
   ApiCronJobRoute: ApiCronJobRoute,

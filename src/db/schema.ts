@@ -846,3 +846,50 @@ export type Annotation = typeof annotations.$inferSelect
 export type AiCitation = typeof aiCitations.$inferSelect
 export type BacklinkSnapshot = typeof backlinkSnapshots.$inferSelect
 export type CustomField = typeof customFields.$inferSelect
+
+/* ------------------------------------------------------------------ */
+/* AI agents                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * An AI agent (Claude, ChatGPT, Cursor) someone let into Athena. It acts as
+ * that person, so it never reaches more than they can, and `level` and
+ * `workspaceIds` can only narrow that. The agent's keys are in agent_tokens.
+ */
+export const agentConnections = sqliteTable(
+  "agent_connections",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull().references(() => appUsers.email, { onDelete: "cascade" }),
+    /** The app's own id: an https address it publishes, or one Athena signed. */
+    clientId: text("client_id").notNull(),
+    clientName: text("client_name").notNull(),
+    /** Where the approval was sent, and the proof only that app can complete. */
+    redirectUri: text("redirect_uri").notNull(),
+    codeChallenge: text("code_challenge").notNull(),
+    /** view | edit */
+    level: text("level").notNull().default("view"),
+    /** Websites it may open. Null means every one the person can. */
+    workspaceIds: text("workspace_ids", { mode: "json" }).$type<string[]>(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(NOW),
+    /** Null until the app picks up its keys. */
+    connectedAt: integer("connected_at", { mode: "timestamp_ms" }),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("agent_connections_email").on(t.email, t.createdAt)],
+)
+
+/** Keys for agent connections, stored only as hashes. */
+export const agentTokens = sqliteTable(
+  "agent_tokens",
+  {
+    hash: text("hash").primaryKey(),
+    connectionId: text("connection_id").notNull().references(() => agentConnections.id, { onDelete: "cascade" }),
+    /** code | access | refresh */
+    kind: text("kind").notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    /** When a code or refresh key was swapped. Using it again later means it leaked. */
+    usedAt: integer("used_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("agent_tokens_connection").on(t.connectionId)],
+)

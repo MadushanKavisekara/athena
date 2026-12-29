@@ -21,6 +21,7 @@ const GROUPS: { title: string; items: Section[] }[] = [
     items: [
       { label: "Profile", href: "/settings/profile" },
       { label: "Workspaces", href: "/settings/workspaces" },
+      { label: "AI agents", href: "/settings/agents" },
       { label: "AI search", href: "/settings/ai", ownWorkspace: true },
       { label: "Sidebar", href: "/settings/sidebar", ownWorkspace: true },
     ],

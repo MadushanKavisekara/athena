@@ -1,5 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 
+/** An AI agent acting for someone. It can do less than they can, never more. */
+export type AgentActor = {
+  connectionId: string
+  email: string
+  level: "view" | "edit"
+  /** Null means every website the person can open. */
+  workspaceIds: string[] | null
+}
+
 /**
  * What one request carries while it runs on the server: its database
  * session, the jobs to finish after the response, and whether a change was
@@ -7,6 +16,8 @@ import { AsyncLocalStorage } from "node:async_hooks"
  * src/start.ts. Terminal scripts and tests run without it.
  */
 export type RequestState = {
+  /** Set when an AI agent makes the request: whose access it uses, and its limits. */
+  agent?: AgentActor
   /** The D1 database (a session of it) this request reads and saves through. */
   database?: Pick<D1Database, "prepare" | "batch">
   /** Keeps background work alive after the response (Cloudflare's waitUntil). */

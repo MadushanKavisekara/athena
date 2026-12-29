@@ -9,6 +9,7 @@ import { createGoogleOAuthClient, persistClientTokens } from "@/lib/google/oauth
 import { getStoredGoogleCredential } from "@/lib/google/credentials"
 import { cachedPerformanceQuery, performanceCacheScope, performanceCacheTag } from "@/lib/google/performanceCache"
 import type { PerformanceRequest, QueryPerformance } from "@/lib/performanceData"
+import type { DimensionFilter } from "@/lib/performanceFilters"
 import { getBingApiKey } from "@/lib/bing/credentials"
 import { getPageStats, getQueryStats, type BingStatRow } from "@/lib/bing/api"
 import { sampleSearchConsole } from "@/lib/sampleSearch"
@@ -113,6 +114,20 @@ export function searchRequest(dimensions: string[], range: DateRange, rowLimit: 
   }
 }
 
+async function fetchGoogleRows(query: QueryPerformance, dimension: SearchDimension, range: DateRange, limit: number, filters: DimensionFilter[] = []): Promise<DetailRow[]> {
+  const response = await query(searchRequest([dimension], range, limit, filters.length ? {
+    dimensionFilterGroups: [{ groupType: "and", filters }],
+    ...(filters.some((filter) => filter.dimension === "page") ? { aggregationType: "auto" } : {}),
+  } : {}))
+  return (response.rows ?? []).flatMap((row) => row.keys?.[0] ? [{
+    key: row.keys[0],
+    clicks: row.clicks ?? 0,
+    impressions: row.impressions ?? 0,
+    ctr: row.impressions ? (row.clicks ?? 0) / row.impressions : 0,
+    position: row.position ?? 0,
+  }] : [])
+}
+
 /** Google's top searches or pages for a range, most clicks first. */
 export async function googleRows(workspaceId: string, dimension: SearchDimension, range: DateRange, limit: number): Promise<DetailRow[]> {
   const kept = withinRetention(range)
@@ -120,18 +135,22 @@ export async function googleRows(workspaceId: string, dimension: SearchDimension
   const query = await siteSearchConsole(workspaceId)
   if (!query) return []
   try {
-    const response = await query(searchRequest([dimension], kept, limit))
-    return (response.rows ?? []).flatMap((row) => row.keys?.[0] ? [{
-      key: row.keys[0],
-      clicks: row.clicks ?? 0,
-      impressions: row.impressions ?? 0,
-      ctr: row.impressions ? (row.clicks ?? 0) / row.impressions : 0,
-      position: row.position ?? 0,
-    }] : [])
+    return await fetchGoogleRows(query, dimension, kept, limit)
   } catch {
     console.error("Search Console detail could not be loaded.")
     return []
   }
+}
+
+/**
+ * The same, for some pages or searches only, and honest about trouble: null
+ * when Search Console isn't connected, and an error when Google doesn't answer.
+ */
+export async function askGoogleRows(workspaceId: string, dimension: SearchDimension, range: DateRange, limit: number, filters: DimensionFilter[]): Promise<DetailRow[] | null> {
+  const query = await siteSearchConsole(workspaceId)
+  if (!query) return null
+  const kept = withinRetention(range)
+  return kept ? fetchGoogleRows(query, dimension, kept, limit, filters) : []
 }
 
 /** Bing sends everything it keeps in one go, so one answer serves every range. */

@@ -123,8 +123,8 @@ Settings has a menu down its left side, in three groups.
     pages they see, and preview it as them. Also a private, read-only link to
     the Overview for anyone without an account.
 - **Your account**: Profile (theme, photo, delete account), Workspaces (every
-  website, add one, restore an archived one), AI search (the referrer list)
-  and Sidebar (order and which pages show).
+  website, add one, restore an archived one), AI agents (see
+  [AI agents](ai-agents.md)), AI search (the referrer list) and Sidebar (order and which pages show).
 - **Admin**, for whoever runs the installation: People and sign-up.
 - **Notifications**: the bell in the header. It reports a source that didn't
   update (cleared once it updates again), each weekly audit and index check,
