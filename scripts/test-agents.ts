@@ -71,6 +71,7 @@ async function main() {
   await db.insert(schema.aiCitations).values([
     { id: "a_1", workspaceId: "ws_a", prompt: "Best shoes?", platform: "claude", wasCited: false, checkedAt: "2026-11-01" },
     { id: "a_2", workspaceId: "ws_a", prompt: "Best shoes?", platform: "claude", wasCited: true, checkedAt: "2026-12-01" },
+    { id: "a_0", workspaceId: "ws_a", prompt: "Older question?", platform: "claude", wasCited: false, checkedAt: "2026-10-01" },
   ])
   await db.insert(schema.auditRuns).values({
     id: "audit_1", workspaceId: "ws_a", status: "done", startedAt: new Date(), data: {
@@ -283,6 +284,12 @@ async function main() {
     assert.match(JSON.stringify(asked[0].dimensionFilterGroups), /alpha\.example\/shop/)
     assert.match((await owner.call("get_search_terms", { website: "ws_b" })).error!, /isn't connected/)
   })
+  await check("A comparison Google no longer keeps in full isn't made up", async () => {
+    const year = (await owner.call("get_search_terms", { website: "ws_a", range: "365d" })).data
+    assert.deepEqual([year.compared_with, year.rows[0].previous, year.only_since], [null, null, undefined])
+    assert.match((await owner.call("get_search_terms", { website: "ws_a", range: "365d", sort: "gained" })).error!, /shorter range/)
+    assert.match((await owner.call("get_search_terms", { website: "ws_a", range: "180d", engine: "bing", sort: "lost" })).error!, /Bing only keeps/)
+  })
   await check("The rest of the tools answer", async () => {
     assert.equal((await owner.call("list_keywords", { website: "ws_a" })).data.rows[0].blog.title, "Shoe guide")
     assert.equal((await owner.call("list_keywords", { website: "ws_a", without_blog: true })).data.total, 0)
@@ -295,7 +302,8 @@ async function main() {
     assert.equal((await owner.call("list_notes", { website: "ws_a" })).data.notes[0].title, "New home page")
     assert.match((await owner.call("get_competitors", { website: "ws_a" })).data.note, /No competitors/)
     const ai = (await owner.call("get_ai_search", { website: "ws_a" })).data
-    assert.deepEqual([ai.questions.total, ai.questions.cited], [1, 1], "only the latest check of a question counts")
+    assert.deepEqual([ai.questions.total, ai.questions.cited], [2, 1], "only the latest check of a question counts")
+    assert.equal(ai.questions.rows[0].question, "Best shoes?", "newest first")
   })
   await check("Odd questions get a clear answer, not a crash", async () => {
     assert.match((await owner.call("get_performance", { website: "nowhere" })).error!, /list_websites/)
@@ -338,9 +346,10 @@ async function main() {
     assert.deepEqual(tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name), ["add_keywords", "add_blog", "add_note"])
     assert.ok(tools.every((tool) => tool.annotations?.destructiveHint === false))
 
-    assert.equal((await editor.call("add_keywords", { website: "ws_a", keywords: ["red\nshoes", "Alpha Shoes"], priority: "low", topic: "Shoes" })).data.done, "Added 1 keyword. 1 was already on the list.")
+    assert.deepEqual((await editor.call("add_keywords", { website: "ws_a", keywords: ["red\nshoes", "Alpha Shoes"], priority: "low", topic: "Shoes" })).data, { done: "Added 1 keyword.", already_there: ["Alpha Shoes"] })
+    assert.match((await editor.call("add_keywords", { website: "ws_a", keywords: ["alpha shoes"], topic: "Shoes" })).error!, /already on the list/)
     const rows = await db.select().from(schema.keywords).where(eq(schema.keywords.workspaceId, "ws_a"))
-    assert.deepEqual(rows.map((row) => [row.keyword, row.priority]).sort(), [["alpha shoes", "high"], ["red shoes", "low"]], "existing keywords keep their settings")
+    assert.deepEqual(rows.map((row) => [row.keyword, row.priority, row.cluster]).sort(), [["alpha shoes", "high", null], ["red shoes", "low", "Shoes"]], "existing keywords keep their settings")
 
     assert.equal((await editor.call("add_blog", { website: "ws_a", title: "Boot guide", keyword: "winter boots", planned_for: "2027-01-10", notes: "Cover sizing" })).error, null)
     const [blog] = await db.select().from(schema.contentItems).where(eq(schema.contentItems.title, "Boot guide"))
@@ -384,7 +393,7 @@ async function main() {
   })
   await check("A familiar name on an unknown site gets a warning", () => {
     assert.deepEqual(clients.returnPlace("https://claude.ai/api/mcp/auth_callback"), { host: "claude.ai", trust: "known" })
-    for (const uri of ["https://claude.ai.evil.example/cb", "https://evil.example/claude.ai", "https://claude.ai:8443/cb"]) assert.equal(clients.returnPlace(uri).trust, "unknown", uri)
+    for (const uri of ["https://claude.ai.evil.example/cb", "https://evil.example/claude.ai", "https://claude.ai:8443/cb", "https://vscode.dev/redirect"]) assert.equal(clients.returnPlace(uri).trust, "unknown", uri)
     assert.deepEqual(clients.returnPlace(REDIRECT), { host: null, trust: "computer" })
   })
   await check("Taking away access works at once", async () => {
@@ -406,6 +415,15 @@ async function main() {
     assert.equal((await renew(keys.refresh_token)).status, 400)
     await (await import("../src/db/deleteData")).purgeAccount(VIEWER)
     assert.equal((await db.select().from(schema.agentConnections).where(eq(schema.agentConnections.email, VIEWER))).length, 0)
+  })
+  await check("One request carries one call, and not a huge one", async () => {
+    const keys = await connect(OWNER)
+    const send = (body: string) => app(`${ORIGIN}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${keys.access_token}` }, body })
+    const one = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }
+    assert.equal((await send(JSON.stringify([one, { ...one, id: 2 }]))).status, 400)
+    assert.equal((await send(JSON.stringify({ ...one, params: { pad: "x".repeat(200_000) } }))).status, 413)
+    assert.equal((await send("{")).status, 400)
+    assert.equal((await send(JSON.stringify(one))).status, 200)
   })
   await check("One agent can't flood Athena", async () => {
     const keys = await connect(OWNER)

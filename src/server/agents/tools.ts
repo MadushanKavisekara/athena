@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only"
 import type { McpServer } from "@modelcontextprotocol/server"
+import { subDays } from "date-fns"
 import { z } from "zod"
 import { getDoneKeys, getAuditRun, listAuditRuns } from "@/db/audits"
 import { getCompetitorCards, getKeywordComparison, getOwnSummary } from "@/db/competitors"
@@ -8,12 +9,12 @@ import { getContentItems } from "@/db/outcomes"
 import {
   aggregate, getAiBreakdown, getAiCitations, getAnnotations, getBacklinkSeries, getConnections, getMatrix, missingDays, toSeries,
 } from "@/db/queries"
-import { getTargetKeywords } from "@/db/targets"
+import { getTargetKeywordNames, getTargetKeywords } from "@/db/targets"
 import { SEVERITY_LABEL, scoreReport } from "@/lib/audit/score"
 import { auditOverview, stateOf } from "@/lib/audit/view"
 import { EditError } from "@/lib/auth/access"
 import { AI_SOURCES, ANNOTATION_TYPES, CONTENT_STATUSES, METRIC_BY_KEY, type AnnotationType } from "@/lib/constants"
-import { fromISO, latestCompleteDate, RANGE_PRESETS, rangeDays, toISO, type DateRange } from "@/lib/dates"
+import { earliestGscDate, fromISO, latestCompleteDate, RANGE_PRESETS, rangeDays, toISO, type DateRange } from "@/lib/dates"
 import { describeChange, formatMetric } from "@/lib/format"
 import { comparePerformanceRows } from "@/lib/performanceData"
 import { askGoogleRows, bingRows } from "@/lib/searchDetail"
@@ -49,6 +50,8 @@ const dates = {
 const limit = (fallback: number, max: number) => z.number().int().min(1).max(max).default(fallback).describe("Most rows to return")
 
 const MAX_DAYS = 500
+/** Bing keeps about six months of searches and pages. */
+const BING_KEEPS_DAYS = 180
 
 function periods(input: { range: string; from?: string; to?: string; compare: string }) {
   if (Boolean(input.from) !== Boolean(input.to)) throw new AgentError("Give both from and to, or neither.")
@@ -234,6 +237,12 @@ export function registerTools(server: McpServer) {
       const site = await openWebsite(input.website, "/organic")
       const { range, compare } = periods(input)
       const id = site.workspace.id
+      // Google and Bing forget. A period they only partly keep can't be compared.
+      const keptSince = input.engine === "google" ? earliestGscDate() : toISO(subDays(new Date(), BING_KEEPS_DAYS))
+      const comparable = compare.from >= keptSince
+      if (!comparable && (input.sort === "gained" || input.sort === "lost")) {
+        throw new AgentError(`${input.engine === "google" ? "Google" : "Bing"} only keeps this detail since ${keptSince}, so there's no full period to compare with. Ask for a shorter range.`)
+      }
       const filters = [
         ...(input.page ? [{ dimension: "page" as const, operator: "equals" as const, expression: input.page }] : []),
         ...(input.query ? [{ dimension: "query" as const, operator: "equals" as const, expression: input.query }] : []),
@@ -247,7 +256,7 @@ export function registerTools(server: McpServer) {
           throw new AgentError("Google Search Console didn't answer. Try again in a moment.")
         }
       }
-      const [now, before] = await Promise.all([ask(range), ask(compare)])
+      const [now, before] = await Promise.all([ask(range), comparable ? ask(compare) : []])
       if (!now || !before) throw new AgentError("Google Search Console isn't connected for this website.")
       const needle = input.contains?.toLowerCase()
       const change = (row: { clicks: number; previous?: { clicks: number } }) => row.clicks - (row.previous?.clicks ?? 0)
@@ -267,7 +276,8 @@ export function registerTools(server: McpServer) {
         .filter((row) => (!input.min_position || (row.currentReturned && row.position >= input.min_position)) && (!input.max_position || (row.currentReturned && row.position <= input.max_position)))
         .sort(orders[input.sort])
       return {
-        website: site.workspace.domain, engine: input.engine, period: range, compared_with: compare,
+        website: site.workspace.domain, engine: input.engine, period: range, compared_with: comparable ? compare : null,
+        ...(range.from < keptSince ? { only_since: keptSince } : {}),
         ...listed(rows, input.limit),
         rows: rows.slice(0, input.limit).map((row) => ({
           [input.by]: row.key, clicks: row.clicks, impressions: row.impressions, ctr_percent: percent(row.ctr),
@@ -293,7 +303,11 @@ export function registerTools(server: McpServer) {
       const earlier = new Map(before.map((row) => [row.aiSource, row.sessions]))
       const names = new Map<string, string>(AI_SOURCES.map((source) => [source.id, source.name]))
       // Newest first, so the first check of a question by an assistant is its latest.
-      const latest = [...new Map([...checks].reverse().map((check) => [`${check.platform}\0${check.prompt.toLowerCase()}`, check])).values()]
+      const seen = new Set<string>()
+      const latest = checks.filter((check) => {
+        const key = `${check.platform}\0${check.prompt.toLowerCase()}`
+        return !seen.has(key) && seen.add(key)
+      })
       const max = input.answers ? 20 : 100
       return {
         website: site.workspace.domain, period: range, compared_with: compare,
@@ -497,11 +511,19 @@ export function registerEditTools(server: McpServer) {
     }),
     run: async (input) => {
       const site = await openWebsite(input.website, "/keywords")
-      return saved(await addTargetKeywords(null, formOf({
-        // The form takes one keyword per line, so none may bring its own.
-        workspaceId: site.workspace.id, keywords: input.keywords.map((keyword) => keyword.replace(/\s+/g, " ")).join("\n"),
-        priority: input.priority, cluster: input.topic, intent: input.intent,
-      })))
+      // The save fills in blanks on keywords it already has. An agent only adds.
+      const known = new Set((await getTargetKeywordNames(site.workspace.id)).map((keyword) => keyword.toLowerCase()))
+      // The form takes one keyword per line, so none may bring its own.
+      const wanted = input.keywords.map((keyword) => keyword.replace(/\s+/g, " "))
+      const fresh = wanted.filter((keyword) => !known.has(keyword.toLowerCase()))
+      const already = wanted.filter((keyword) => known.has(keyword.toLowerCase()))
+      if (!fresh.length) throw new AgentError("Those keywords are already on the list.")
+      return {
+        ...saved(await addTargetKeywords(null, formOf({
+          workspaceId: site.workspace.id, keywords: fresh.join("\n"), priority: input.priority, cluster: input.topic, intent: input.intent,
+        }))),
+        ...(already.length ? { already_there: already } : {}),
+      }
     },
   })
 

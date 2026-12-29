@@ -41,8 +41,11 @@ export function redirectAllowed(client: AgentClient, value: string) {
   })
 }
 
-/** Where the AI apps people actually use are sent back to. Any other site gets a warning. */
-const KNOWN_HOSTS = ["claude.ai", "claude.com", "chatgpt.com", "chat.openai.com", "cursor.com", "www.cursor.com", "vscode.dev", "insiders.vscode.dev"]
+/**
+ * Where the AI apps people actually use are sent back to. Any other site gets
+ * a warning, vscode.dev too: it passes visitors on to an address the app picks.
+ */
+const KNOWN_HOSTS = ["claude.ai", "claude.com", "chatgpt.com", "chat.openai.com", "cursor.com", "www.cursor.com"]
 
 export type ReturnPlace = { host: string | null; trust: "known" | "computer" | "unknown" }
 

@@ -5,7 +5,7 @@ import { getUser } from "@/lib/auth/users"
 import { consumeRequestLimit, REQUEST_LIMITS, requestLimitResponse } from "@/lib/requestLimits"
 import { requestState } from "@/server/context"
 import { after } from "@/server/request"
-import { AGENT_SCOPE, resourceMetadataUrl } from "./oauth"
+import { AGENT_SCOPE, boundedText, resourceMetadataUrl } from "./oauth"
 import { registerEditTools, registerTools } from "./tools"
 
 const INSTRUCTIONS = `Athena tracks how websites do in Google, Bing and AI assistants, and holds the SEO work planned for them.
@@ -27,6 +27,10 @@ function signInNeeded(hadKey: boolean) {
   return Response.json({ error: hadKey ? "invalid_token" : "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": `Bearer ${parts.join(", ")}` } })
 }
 
+const MAX_BODY = 100_000
+
+const refused = (status: number, code: number, message: string) => Response.json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status })
+
 /** One request from an AI agent. Its key decides whose access it uses. */
 export async function handleAgentRequest(request: Request) {
   const key = request.headers.get("authorization")?.match(/^Bearer +(\S+)$/i)?.[1]
@@ -36,10 +40,19 @@ export async function handleAgentRequest(request: Request) {
     await consumeRequestLimit("agent", agent.connectionId, REQUEST_LIMITS.actions)
   } catch (error) { return requestLimitResponse(error) }
 
+  let parsedBody: unknown
+  if (request.method === "POST") {
+    const text = await boundedText(request, MAX_BODY)
+    if (text === null) return refused(413, -32600, "That request is too large.")
+    try { parsedBody = JSON.parse(text) } catch { return refused(400, -32700, "That isn't valid JSON.") }
+    // Older versions let one request carry many calls, which would slip past the limit above.
+    if (Array.isArray(parsedBody)) return refused(400, -32600, "Send one message at a time.")
+  }
+
   const state = requestState()
   if (!state) throw new Error("Agent requests need a request state.")
   // From here on every access check sees the agent, never a browser's cookies.
   state.agent = agent
   after(() => recordAgentUse(agent.connectionId))
-  return createMcpHandler(() => buildServer(agent.level === "edit")).fetch(request)
+  return createMcpHandler(() => buildServer(agent.level === "edit")).fetch(request, { parsedBody })
 }

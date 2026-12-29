@@ -50,7 +50,7 @@ export function serverMetadata() {
 const oauthError = (error: string, status = 400) => Response.json({ error }, { status })
 
 /** The body as text, or null once it passes the size limit. */
-async function boundedText(request: Request, limit = 16_384) {
+export async function boundedText(request: Request, limit = 16_384) {
   const reader = request.body?.getReader()
   if (!reader) return ""
   const chunks: Uint8Array[] = []

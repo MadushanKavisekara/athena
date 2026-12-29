@@ -15,7 +15,9 @@ export const PUBLIC_PATHS = new Set(["/login", "/api/auth/login/start", "/api/au
  */
 const AGENT_PATHS = new Set(["/mcp", "/oauth/register", "/oauth/token", "/oauth/revoke", "/.well-known/oauth-authorization-server"])
 
-export function isAgentPath(pathname: string) {
+export function isAgentPath(address: string) {
+  // People paste the address with a slash on the end too.
+  const pathname = address === "/" ? address : address.replace(/\/$/, "")
   return AGENT_PATHS.has(pathname) || pathname === "/.well-known/oauth-protected-resource" || pathname.startsWith("/.well-known/oauth-protected-resource/")
 }
 
