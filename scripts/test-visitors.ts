@@ -7,6 +7,7 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { mock } from "node:test"
+import countries from "i18n-iso-countries/index"
 import { strFromU8, strToU8, gzipSync } from "fflate"
 import { prepareTestDb } from "./test-db"
 import { navigation } from "../src/app/siteConfig"
@@ -18,6 +19,7 @@ import { resolveVisitorFilters } from "../src/lib/visitors/range"
 import { loadReplay, REPLAY_ERRORS } from "../src/lib/visitors/replay"
 import { getWebsiteSetup, saveVisitorSettings } from "../src/lib/visitors/store"
 import { DEFAULT_VISITOR_SETTINGS, visitorSettingsSchema, type VisitorSettings } from "../src/lib/visitors/types"
+import worldMap from "../src/lib/visitors/worldMap.json"
 
 const WS = { id: "ws_test_a", isSample: false }
 const SETTINGS: VisitorSettings = {
@@ -162,6 +164,18 @@ async function main() {
     assert.ok((await loadRecordings(source, RANGE)).length > 0)
     assert.deepEqual(await loadDaily(source, RANGE, BEFORE, []), await loadDaily(source, RANGE, BEFORE, []))
     mock.restoreAll()
+  })
+
+  await check("the world map has a circle for every country, on the country's own dots", () => {
+    const { land, centres, width, height } = worldMap as unknown as { land: Record<string, number[]>; centres: Record<string, [number, number]>; width: number; height: number }
+    const offMap = "AS AQ BV CK FJ HM KI MH NR NU WS GS TK TO TV UM WF".split(" ")
+    assert.deepEqual(Object.keys(countries.getAlpha2Codes()).filter((code) => !centres[code] && !offMap.includes(code)), [])
+    for (const [code, [x, y]] of Object.entries(centres)) {
+      assert.ok(x >= 0 && x < width && y >= 0 && y < height, `${code} is on the map`)
+      const runs = land[code]
+      if (!runs) continue
+      assert.ok(runs.some((_, i) => i % 3 === 0 && runs[i + 1] === y && x >= runs[i] && x < runs[i] + runs[i + 2]), `${code} sits on its own dots`)
+    }
   })
   console.log(`\n${passed} visitor checks passed.`)
 }

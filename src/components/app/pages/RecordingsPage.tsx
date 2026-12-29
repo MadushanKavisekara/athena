@@ -15,7 +15,8 @@ export function RecordingsPage({ data }: { data: RecordingsPageData }) {
   const router = useRouter()
   const params = useSearchParams()
   const [show, setShow] = React.useState<Show>("all")
-  const [query, setQuery] = React.useState("")
+  // A country on the Visitors page opens this page already searched.
+  const [query, setQuery] = React.useState(params.get("q") ?? "")
   if (!data) return null
   if (data.state !== "ready") {
     return <><PageHeader title="Recordings" /><VisitorsUnavailable error={data.state === "error" ? data.error : undefined} /></>
