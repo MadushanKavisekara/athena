@@ -61,6 +61,13 @@ export async function deleteAgentConnection(id: string, email?: string) {
   return gone[0] ?? null
 }
 
+/** Returns false when the agent is no longer connected. */
+export async function setAgentAccess(id: string, email: string, access: { level: AccessLevel; workspaceIds: string[] | null }) {
+  const saved = await db.update(agentConnections).set(access)
+    .where(and(eq(agentConnections.id, id), eq(agentConnections.email, email))).returning({ id: agentConnections.id })
+  return saved.length > 0
+}
+
 async function issueKeys(connection: { id: string; connectedAt: Date | null }) {
   const access = newToken(connection.id, "access", ACCESS_LIFE)
   const refresh = newToken(connection.id, "refresh", REFRESH_LIFE)

@@ -68,6 +68,7 @@ milliseconds, booleans as 0/1 and JSON as text.
 | `pnpm sync` | Sync every connected source now (the morning schedule does the same) |
 | `pnpm audit:run <url>` | Run a site audit from the command line |
 | `pnpm typecheck` / `pnpm lint` | Checks |
+| `pnpm test:agents` | AI agents signing in, what they can reach and add, and what ends their access |
 | `pnpm test:provenance` | A sync can't clobber a manual entry |
 | `pnpm test:automation` | Rankings from Search Console, weekly jobs coming due, notifications |
 | `pnpm test:manual-entry` | Manual entry rules |

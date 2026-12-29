@@ -44,6 +44,15 @@ owner alone. Reach connections and paid accounts through
 `workspace.ownerEmail`, never the visitor's email, and wrap edit buttons in
 `<EditOnly>`. Add each new save to `scripts/test-access.ts`.
 
+**An AI agent is a person with less access.** Requests to `/mcp` set
+`requestState().agent`, and `currentUser()`, `requirePageAccess()` and
+`requireWorkspaceAccess()` read it, so agents pass the same checks as people.
+A tool (`src/server/agents/tools.ts`) starts with `openWebsite(id, "/its-href")`
+and saves only by calling the page's own action. Tools never offer visitors,
+recordings, settings or anything that spends money, and tell the agent about a
+problem with `AgentError`. Add each new tool to `scripts/test-agents.ts` and
+[docs/ai-agents.md](docs/ai-agents.md).
+
 **Only plain data crosses the server/client boundary.** Loaders return
 serialisable values (Maps and Dates are fine), never functions or JSX. Charts
 take a `format` name (`"compact"`, `"percent"`, …), not a formatter function.

@@ -13,8 +13,6 @@ export type AgentClient = {
   id: string
   name: string
   redirectUris: string[]
-  /** The site that vouches for the name, or null when the app only claims it. */
-  verifiedBy: string | null
 }
 
 /** Editors that are sent back through their own link type. Anything else must be a web address. */
@@ -43,11 +41,16 @@ export function redirectAllowed(client: AgentClient, value: string) {
   })
 }
 
-/** Where approving sends the person, in words: "claude.ai" or "an app on this computer". */
-export function describeRedirect(value: string) {
-  const url = new URL(value)
-  if (isLoopback(url)) return { place: "an app on this computer", local: true }
-  return { place: url.protocol === "https:" ? url.host : `the ${url.protocol.slice(0, -1)} app on this computer`, local: url.protocol !== "https:" }
+/** Where the AI apps people actually use are sent back to. Any other site gets a warning. */
+const KNOWN_HOSTS = ["claude.ai", "claude.com", "chatgpt.com", "chat.openai.com", "cursor.com", "www.cursor.com", "vscode.dev", "insiders.vscode.dev"]
+
+export type ReturnPlace = { host: string | null; trust: "known" | "computer" | "unknown" }
+
+/** Where approving sends the person. A name is only what an app calls itself, so this is what counts. */
+export function returnPlace(redirectUri: string): ReturnPlace {
+  const url = new URL(redirectUri)
+  if (url.protocol !== "https:") return { host: null, trust: "computer" }
+  return { host: url.host, trust: KNOWN_HOSTS.includes(url.host) ? "known" : "unknown" }
 }
 
 const cleanName = (value: string) => value.replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 60)
@@ -67,14 +70,14 @@ export function registerClient(body: unknown): AgentClient | null {
   const redirectUris = parsed.data.redirect_uris
   const payload = Buffer.from(JSON.stringify([name, ...redirectUris])).toString("base64url")
   const id = `${PREFIX}${payload}.${signValue(`agent-client:${payload}`)}`
-  return id.length > MAX_ID_LENGTH ? null : { id, name, redirectUris, verifiedBy: null }
+  return id.length > MAX_ID_LENGTH ? null : { id, name, redirectUris }
 }
 
 function readRegistered(id: string): AgentClient | null {
   const [payload, signature, extra] = id.slice(PREFIX.length).split(".")
   if (!payload || !signature || extra !== undefined || !validSignature(`agent-client:${payload}`, signature)) return null
   const [name, ...redirectUris] = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as string[]
-  return { id, name, redirectUris, verifiedBy: null }
+  return { id, name, redirectUris }
 }
 
 async function readPublished(id: string): Promise<AgentClient | null> {
@@ -88,7 +91,7 @@ async function readPublished(id: string): Promise<AgentClient | null> {
   const parsed = detailsSchema.safeParse(body)
   // The address must name itself, or one site could speak for another.
   if (!parsed.success || body.client_id !== id || !parsed.data.redirect_uris.every((uri) => URL.canParse(uri))) return null
-  return { id, name: cleanName(parsed.data.client_name ?? "") || url.host, redirectUris: parsed.data.redirect_uris, verifiedBy: url.host }
+  return { id, name: cleanName(parsed.data.client_name ?? "") || url.host, redirectUris: parsed.data.redirect_uris }
 }
 
 /** The app behind an id, or null when it can't be confirmed. */

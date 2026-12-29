@@ -11,13 +11,19 @@ import {
 import { getTargetKeywords } from "@/db/targets"
 import { SEVERITY_LABEL, scoreReport } from "@/lib/audit/score"
 import { auditOverview, stateOf } from "@/lib/audit/view"
-import { AI_SOURCES, CONTENT_STATUSES, METRIC_BY_KEY } from "@/lib/constants"
+import { EditError } from "@/lib/auth/access"
+import { AI_SOURCES, ANNOTATION_TYPES, CONTENT_STATUSES, METRIC_BY_KEY, type AnnotationType } from "@/lib/constants"
 import { fromISO, latestCompleteDate, RANGE_PRESETS, rangeDays, toISO, type DateRange } from "@/lib/dates"
 import { describeChange, formatMetric } from "@/lib/format"
 import { comparePerformanceRows } from "@/lib/performanceData"
 import { askGoogleRows, bingRows } from "@/lib/searchDetail"
 import { resolveFilters } from "@/lib/searchParams"
 import { bucketSeries } from "@/lib/series"
+import { requestState } from "@/server/context"
+import { createAnnotation } from "@/server/actions/annotations"
+import { saveContentItem } from "@/server/actions/content"
+import { addTargetKeywords } from "@/server/actions/keywords"
+import type { ActionResult } from "@/server/actions/metrics"
 import { AgentError, agentWebsites, openPages, openWebsite } from "./websites"
 
 /* ------------------------------------------------------------------ */
@@ -69,6 +75,8 @@ const metricValue = (key: string, value: number) => (key.endsWith("ctr") ? perce
 const metricName = (key: string) => (key.endsWith("ctr") ? `${key}_percent` : key)
 
 type Tool<S extends z.ZodObject> = {
+  /** It adds something. Only agents allowed to edit get these. */
+  adds?: boolean
   title: string
   description: string
   input: S
@@ -80,14 +88,15 @@ function add<S extends z.ZodObject>(server: McpServer, name: string, tool: Tool<
     title: tool.title,
     description: tool.description,
     inputSchema: tool.input,
-    annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: tool.title, readOnlyHint: !tool.adds, destructiveHint: false, idempotentHint: !tool.adds, openWorldHint: false },
   }, (async (input: z.output<S>) => {
     try {
       return { content: [{ type: "text", text: JSON.stringify(await tool.run(input)) }] }
     } catch (error) {
-      // Only messages written for the agent leave the server.
-      if (!(error instanceof AgentError)) console.error(`The ${name} tool stopped unexpectedly.`)
-      const text = error instanceof AgentError ? error.message : "Athena couldn't load that just now. Try again in a moment."
+      // Only messages written to be read leave the server.
+      const known = error instanceof AgentError || error instanceof EditError
+      if (!known) console.error(`The ${name} tool stopped unexpectedly.`)
+      const text = known ? error.message : "Athena couldn't load that just now. Try again in a moment."
       return { isError: true, content: [{ type: "text", text }] }
     }
   }) as never)
@@ -110,6 +119,22 @@ const TOOL_PAGES: Record<string, string> = {
   "/annotations": "list_notes",
 }
 
+const EDIT_TOOL_PAGES: Record<string, string> = { "/keywords": "add_keywords", "/content": "add_blog", "/annotations": "add_note" }
+
+const mayEdit = () => requestState()?.agent?.level === "edit"
+
+/** What a save answered, or its reason for refusing. */
+function saved(result: ActionResult) {
+  if (!result.ok) throw new AgentError(result.error)
+  return { done: result.message }
+}
+
+function formOf(values: Record<string, string | undefined>) {
+  const form = new FormData()
+  for (const [key, value] of Object.entries(values)) if (value) form.set(key, value)
+  return form
+}
+
 const SEARCH_METRICS = ["clicks", "impressions", "ctr", "position", "sessions", "conversions", "bing_clicks", "bing_impressions", "bing_ctr"]
 const AI_METRICS = ["ai_sessions", "ai_engaged_sessions", "ai_conversions"]
 
@@ -125,7 +150,10 @@ export function registerTools(server: McpServer) {
         name: site.workspace.name,
         domain: site.workspace.domain,
         ...(site.workspace.isSample ? { sample: true } : {}),
-        tools: openPages(site, Object.keys(TOOL_PAGES)).map((href) => TOOL_PAGES[href]),
+        tools: [
+          ...openPages(site, Object.keys(TOOL_PAGES)).map((href) => TOOL_PAGES[href]),
+          ...(mayEdit() && site.access.role !== "view" ? openPages(site, Object.keys(EDIT_TOOL_PAGES)).map((href) => EDIT_TOOL_PAGES[href]) : []),
+        ],
         // Connection details belong to the owner, as in the app.
         ...(site.access.role === "owner" ? {
           sources: (await getConnections(site.workspace.id)).filter((source) => source.lastSyncedAt)
@@ -450,6 +478,76 @@ export function registerTools(server: McpServer) {
         website: site.workspace.domain, period: { from: range.from, to: until },
         notes: notes.slice(0, 200).map((note) => ({ date: note.date, until: note.endDate, title: note.title, details: note.description, type: note.type })),
       }
+    },
+  })
+}
+
+/** For agents the person let edit. They add, through the same saves as the app's own buttons, and never change or delete. */
+export function registerEditTools(server: McpServer) {
+  add(server, "add_keywords", {
+    adds: true,
+    title: "Add keywords",
+    description: "Adds keywords the website should rank for to its target list. Ones already there are left as they are.",
+    input: z.object({
+      website,
+      keywords: z.array(z.string().trim().min(1).max(250)).min(1).max(50),
+      priority: z.enum(["high", "medium", "low"]).default("medium"),
+      topic: z.string().trim().max(120).optional().describe("Topic group. Reuse one from list_keywords where it fits"),
+      intent: z.enum(["informational", "commercial", "transactional", "navigational"]).optional(),
+    }),
+    run: async (input) => {
+      const site = await openWebsite(input.website, "/keywords")
+      return saved(await addTargetKeywords(null, formOf({
+        // The form takes one keyword per line, so none may bring its own.
+        workspaceId: site.workspace.id, keywords: input.keywords.map((keyword) => keyword.replace(/\s+/g, " ")).join("\n"),
+        priority: input.priority, cluster: input.topic, intent: input.intent,
+      })))
+    },
+  })
+
+  add(server, "add_blog", {
+    adds: true,
+    title: "Add a blog idea",
+    description: "Puts one blog, or a refresh of an existing page, in the Planned column of the writing board. Check list_content first so it isn't there already.",
+    input: z.object({
+      website,
+      title: z.string().trim().min(1).max(200),
+      type: z.enum(["new", "refresh"]).default("new"),
+      keyword: z.string().trim().max(200).optional().describe("The keyword it should rank for. Added to the target list if it isn't on it"),
+      page: z.string().url().max(500).optional().describe("The page to refresh, or the planned address"),
+      planned_for: isoDate.optional(),
+      notes: z.string().trim().max(1000).optional().describe("The angle, outline or reason, in plain text"),
+    }),
+    run: async (input) => {
+      const site = await openWebsite(input.website, "/content")
+      const title = input.title.toLowerCase()
+      if ((await getContentItems(site.workspace.id)).some((item) => item.title.toLowerCase() === title)) throw new AgentError("A blog with that title is already on the board.")
+      return saved(await saveContentItem(null, formOf({
+        workspaceId: site.workspace.id, status: "planned", title: input.title, kind: input.type, targetKeyword: input.keyword,
+        targetUrl: input.page, plannedPublishDate: input.planned_for, notes: input.notes,
+      })))
+    },
+  })
+
+  add(server, "add_note", {
+    adds: true,
+    title: "Add a note",
+    description: "Adds a dated note to the website's charts, to explain a change or mark something that happened.",
+    input: z.object({
+      website,
+      date: isoDate,
+      title: z.string().trim().min(1).max(120),
+      details: z.string().trim().max(500).optional(),
+      type: z.enum(Object.keys(ANNOTATION_TYPES) as [AnnotationType, ...AnnotationType[]]).default("other"),
+    }),
+    run: async (input) => {
+      const site = await openWebsite(input.website, "/annotations")
+      const title = input.title.toLowerCase()
+      const sameDay = await getAnnotations(site.workspace.id, { from: input.date, to: input.date })
+      if (sameDay.some((note) => note.title.toLowerCase() === title)) throw new AgentError("That note is already there.")
+      return saved(await createAnnotation(null, formOf({
+        workspaceId: site.workspace.id, date: input.date, title: input.title, description: input.details, type: input.type,
+      })))
     },
   })
 }

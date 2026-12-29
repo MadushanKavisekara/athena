@@ -32,6 +32,12 @@ Search terms and pages that a page asked Google or Bing for are kept in the
 browser (IndexedDB) until the end of the UTC day, and signing out clears
 them. They are never stored in the database.
 
+AI agents connect through `/mcp` with keys of their own, never the browser's
+sign-in. A person approves each one, its keys are stored only as hashes and
+expire after an hour, and disconnecting it stops them at once. An agent acts as
+the person who approved it, can only be given less than they have, and can't
+reach settings, connections or people. See [AI agents](docs/ai-agents.md).
+
 `APP_URL` pins the installation's origin for OAuth and requests carrying
 cookies. Browser POST endpoints check Origin. Audits and sitemap/indexing fetches
 reject private and reserved addresses, recheck redirects and bound response

@@ -95,6 +95,7 @@ async function main() {
   const access = await import("../src/lib/auth/access")
   const { createSessionValue, SESSION_COOKIE } = await import("../src/lib/auth/session")
   const clients = await import("../src/lib/agents/clients")
+  const actions = await import(pathToFileURL(resolve("src/server/actions/agents.ts")).href) as typeof import("../src/server/actions/agents")
 
   const ROUTES: Record<string, (request: Request) => Response | Promise<Response>> = {
     "/mcp": handleAgentRequest, "/oauth/register": oauth.register, "/oauth/token": oauth.token, "/oauth/revoke": oauth.revoke,
@@ -329,6 +330,62 @@ async function main() {
     await assert.rejects(as("edit", () => access.requirePageAccess("ws_b", "/keywords")), /not found/)
     await assert.rejects(as("edit", () => access.requireWorkspaceAccess("ws_a")), /AI agents/)
     await assert.rejects(as("edit", () => access.requireOwner()), /AI agents/)
+  })
+  await check("Only an agent allowed to edit can add, and only where it may", async () => {
+    assert.equal((await owner.call("add_note", { website: "ws_a", date: "2026-12-01", title: "x" }).catch(() => ({ error: "unknown" }))).error !== null, true)
+    const editor = await open((await connect(OWNER, { level: "edit", workspaceIds: ["ws_a", "ws_b"] })).access_token)
+    const { tools } = await editor.client.listTools()
+    assert.deepEqual(tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name), ["add_keywords", "add_blog", "add_note"])
+    assert.ok(tools.every((tool) => tool.annotations?.destructiveHint === false))
+
+    assert.equal((await editor.call("add_keywords", { website: "ws_a", keywords: ["red\nshoes", "Alpha Shoes"], priority: "low", topic: "Shoes" })).data.done, "Added 1 keyword. 1 was already on the list.")
+    const rows = await db.select().from(schema.keywords).where(eq(schema.keywords.workspaceId, "ws_a"))
+    assert.deepEqual(rows.map((row) => [row.keyword, row.priority]).sort(), [["alpha shoes", "high"], ["red shoes", "low"]], "existing keywords keep their settings")
+
+    assert.equal((await editor.call("add_blog", { website: "ws_a", title: "Boot guide", keyword: "winter boots", planned_for: "2027-01-10", notes: "Cover sizing" })).error, null)
+    const [blog] = await db.select().from(schema.contentItems).where(eq(schema.contentItems.title, "Boot guide"))
+    assert.deepEqual([blog.status, blog.targetKeyword, blog.plannedPublishDate, blog.workspaceId], ["planned", "winter boots", "2027-01-10", "ws_a"])
+    assert.match((await editor.call("add_blog", { website: "ws_a", title: "boot GUIDE" })).error!, /already on the board/)
+    assert.match((await editor.call("add_blog", { website: "ws_b", title: "Hidden" })).error!, /turned off/)
+
+    assert.equal((await editor.call("add_note", { website: "ws_a", date: "2026-12-05", title: "Launch", type: "campaign" })).error, null)
+    assert.match((await editor.call("add_note", { website: "ws_a", date: "2026-12-05", title: "launch" })).error!, /already there/)
+    const [note] = await db.select().from(schema.annotations).where(eq(schema.annotations.title, "Launch"))
+    assert.deepEqual([note.workspaceId, note.ownerEmail], ["ws_a", OWNER])
+
+    // Someone who may only look can't get round that with an editing agent.
+    const guest = await open((await connect(VIEWER, { level: "edit", workspaceIds: null })).access_token)
+    assert.ok(!(await guest.call("list_websites")).text.includes("add_keywords"))
+    assert.match((await guest.call("add_keywords", { website: "ws_a", keywords: ["sneaky"] })).error!, /not change it/)
+    assert.equal((await db.select().from(schema.keywords).where(eq(schema.keywords.keyword, "sneaky"))).length, 0)
+  })
+  await check("The app's buttons approve, change and disconnect only your own agents", async () => {
+    signIn(VIEWER)
+    assert.match((await actions.approveAgent(ask("v"), { level: "view", workspaceIds: ["ws_b"] }) as { error: string }).error, /at least one website/, "not a website they can open")
+    assert.equal((await actions.approveAgent({}, { level: "view", workspaceIds: null })).ok, false)
+    assert.equal((await actions.approveAgent(ask("v"), { level: "admin" as "view", workspaceIds: null })).ok, false)
+    assert.equal((await actions.approveAgent(ask("v"), { level: "view", workspaceIds: null })).ok, true)
+    jar.clear()
+    const keys = await connect(OWNER)
+    const [mine] = await agents.listAgentConnections(OWNER)
+    signIn(VIEWER)
+    assert.equal((await actions.changeAgent(mine.id, { level: "edit", workspaceIds: null })).ok, false)
+    await actions.disconnectAgent(mine.id)
+    assert.equal((await raw(keys.access_token)).status, 200)
+    signIn(OWNER)
+    assert.equal((await actions.changeAgent(mine.id, { level: "view", workspaceIds: ["ws_b"] })).ok, true)
+    const changed = await open(keys.access_token)
+    assert.equal((await changed.call("list_websites")).data.websites.length, 1, "a change applies to the key already in use")
+    assert.equal((await actions.disconnectAgent(mine.id)).ok, true)
+    assert.equal((await raw(keys.access_token)).status, 401)
+    jar.clear()
+    await assert.rejects(actions.approveAgent(ask("v"), { level: "view", workspaceIds: null }), /Sign in first/)
+    await assert.rejects(actions.disconnectAgent(mine.id), /Sign in first/)
+  })
+  await check("A familiar name on an unknown site gets a warning", () => {
+    assert.deepEqual(clients.returnPlace("https://claude.ai/api/mcp/auth_callback"), { host: "claude.ai", trust: "known" })
+    for (const uri of ["https://claude.ai.evil.example/cb", "https://evil.example/claude.ai", "https://claude.ai:8443/cb"]) assert.equal(clients.returnPlace(uri).trust, "unknown", uri)
+    assert.deepEqual(clients.returnPlace(REDIRECT), { host: null, trust: "computer" })
   })
   await check("Taking away access works at once", async () => {
     const keys = await connect(VIEWER)
